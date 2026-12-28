@@ -738,7 +738,7 @@ dash.draw('kansen-gak', (el) => {
     const l = mk('div', 'ap-row-l'); l.append(mk('div', 'ap-row-t', r.naam + (r.bezit ? '' : ' (heb je niet)')), mk('div', 'ap-row-s', 'Rabi GAK ' + munt(r.munt) + pct.format(r.gak) + (r.koers ? ' · koers ' + munt(r.munt) + pct.format(r.koers) : '')));
     const rr = mk('div', 'ap-row-r');
     if (r.afstand_pct === null) rr.append(mk('div', 'ap-row-s', 'koers volgt'));
-    else if (r.afstand_pct <= 0) rr.append(mk('div', 'ap-row-v pos', 'op of onder GAK'));
+    else if (r.afstand_pct <= 0) rr.append(mk('div', 'ap-row-v pos', pct.format(r.afstand_pct) + '%'), mk('div', 'ap-row-s', 'onder zijn GAK'));
     else rr.append(mk('div', 'ap-row-v', '+' + pct.format(r.afstand_pct) + '%'), mk('div', 'ap-row-s', 'boven zijn GAK'));
     row.append(l, rr); el.appendChild(row);
   });
