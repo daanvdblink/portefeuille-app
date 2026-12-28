@@ -1,0 +1,467 @@
+// ===== Portefeuille-app: helpers =====
+const num = (v) => (v === null || v === undefined || v === '' ? 0 : +v);
+const rnd = (v) => Math.round(v * 100) / 100;
+const eur0 = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const eur2 = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nr = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 4 });
+// Een spatie tussen het euroteken en het bedrag, zoals in de rest van je materiaal
+const sp = (s) => s.replace(/€\s?/, '€ ').replace(/^-€ /, '- € ');
+const fmt0 = (v) => sp(eur0.format(v));
+const fmt2 = (v) => sp(eur2.format(v));
+const sgn = (v, f = fmt2) => (v > 0 ? '+ ' : v < 0 ? '− ' : '') + f(Math.abs(v));
+const ok = (id) => dash.data(id).status === 'ok';
+const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const MAANDEN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+const datumNL = (iso) => { if (!iso) return '—'; const [y, m, d] = String(iso).slice(0, 10).split('-'); return `${+d} ${MAANDEN[+m - 1]} ${y}`; };
+const datumKort = (iso) => { if (!iso) return '—'; const [, m, d] = String(iso).slice(0, 10).split('-'); return `${+d} ${MAANDEN[+m - 1]}`; };
+const KLEUR = { 'Aandelen': '#C8F26B', 'S&P 500 ETF': '#4C9CD7', 'Crypto': '#F2C14E', 'Cash': '#93A69E' };
+
+// ===== Berekeningen =====
+// Posities uit je overzicht, plus de transacties die je zelf in de app toevoegt
+dash.calc('live', {
+  title: 'Posities inclusief handmatige transacties',
+  description: 'Je posities uit DEGIRO, aangevuld met de aan- en verkopen die je in de app hebt toegevoegd. Nieuwe aandelen krijgen de aankoopprijs als koers tot de volgende update.',
+  inputs: ['posities', 'handmatig'],
+  fn: (posities, handmatig) => {
+    const rows = posities.filter((p) => p.ticker !== 'CASH').map((p) => {
+      const aantal = num(p.aantal), waarde = num(p.waarde_eur), koers = num(p.koers);
+      const fx = p.munt === 'USD' && waarde ? (aantal * koers) / waarde : 1;
+      return { naam: p.naam, ticker: p.ticker, categorie: p.categorie, munt: p.munt, aantal, koers, fx, kostprijs: num(p.kostprijs_eur), datum: p.datum };
+    });
+    let cash = num((posities.find((p) => p.ticker === 'CASH') || {}).waarde_eur);
+    const txs = [...handmatig].sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
+    for (const t of txs) {
+      const tk = String(t.ticker || '').toUpperCase().trim();
+      const a = num(t.aantal), prijs = num(t.prijs), fxT = t.valuta === 'USD' ? num(t.fx) || 1 : 1, kosten = num(t.kosten);
+      if (!tk || !a || !prijs) continue;
+      const bruto = (a * prijs) / fxT;
+      let p = rows.find((r) => r.ticker === tk);
+      if (t.soort === 'verkoop') {
+        if (!p || !p.aantal) continue;
+        const deel = Math.min(1, a / p.aantal);
+        p.kostprijs = p.kostprijs * (1 - deel);
+        p.aantal = Math.max(0, p.aantal - a);
+        cash += bruto - kosten;
+      } else {
+        if (!p) { p = { naam: t.naam || tk, ticker: tk, categorie: 'Aandelen', munt: t.valuta, aantal: 0, koers: prijs, fx: fxT, kostprijs: 0, datum: null }; rows.push(p); }
+        p.aantal += a; p.kostprijs += bruto + kosten;
+        cash -= bruto + kosten;
+      }
+    }
+    const lijst = rows.filter((r) => r.aantal > 0).map((r) => {
+      const waarde = (r.aantal * r.koers) / (r.fx || 1);
+      return { naam: r.naam, ticker: r.ticker, categorie: r.categorie, munt: r.munt, aantal: rnd(r.aantal * 10000) / 10000, koers: r.koers,
+        waarde: rnd(waarde), kostprijs: rnd(r.kostprijs), winst: rnd(waarde - r.kostprijs), winst_pct: rnd(r.kostprijs ? ((waarde - r.kostprijs) / r.kostprijs) * 100 : 0), datum: r.datum };
+    });
+    const tot = lijst.reduce((s, r) => s + r.waarde, 0) + cash;
+    lijst.forEach((r) => { r.weging = rnd(tot ? (r.waarde / tot) * 100 : 0); });
+    lijst.push({ naam: 'Cash', ticker: 'CASH', categorie: 'Cash', munt: 'EUR', aantal: null, koers: null, waarde: rnd(cash), kostprijs: rnd(cash), winst: 0, winst_pct: 0, weging: rnd(tot ? (cash / tot) * 100 : 0), datum: null });
+    return lijst.sort((a, b) => b.waarde - a.waarde);
+  },
+});
+
+dash.calc('live_totaal', {
+  title: 'Totalen in de app',
+  description: 'Totale waarde, belegd vermogen, cash en winst ten opzichte van je inleg, plus het verschil met de vorige meting.',
+  inputs: ['live', 'inleg', 'standen'],
+  fn: (live, inleg, standen) => {
+    const cash = num((live.find((r) => r.ticker === 'CASH') || {}).waarde);
+    const belegd = live.filter((r) => r.ticker !== 'CASH').reduce((s, r) => s + r.waarde, 0);
+    const waarde = belegd + cash;
+    const ingelegd = inleg.reduce((s, r) => s + num(r.bedrag), 0);
+    const datum = live.filter((r) => r.datum).map((r) => String(r.datum)).sort().pop() || null;
+    const eerder = standen.filter((s) => datum && s.datum < datum).sort((a, b) => a.datum.localeCompare(b.datum)).pop();
+    const dag = eerder ? waarde - num(eerder.waarde_eur) : 0;
+    return [{ waarde: rnd(waarde), belegd: rnd(belegd), cash: rnd(cash), inleg: rnd(ingelegd), winst: rnd(waarde - ingelegd),
+      winst_pct: rnd(ingelegd ? ((waarde - ingelegd) / ingelegd) * 100 : 0), dag: rnd(dag),
+      dag_pct: rnd(eerder && num(eerder.waarde_eur) ? (dag / num(eerder.waarde_eur)) * 100 : 0), vorige: eerder ? eerder.datum : null, datum }];
+  },
+});
+
+// Waarde door de tijd: je meetmomenten, met de stand van nu als laatste punt
+window.apReeks = (standen, tot) => {
+  const pts = standen.map((s) => ({ datum: s.datum, waarde: num(s.waarde_eur), inleg: num(s.inleg_eur) })).sort((a, b) => a.datum.localeCompare(b.datum));
+  if (tot && tot.datum) {
+    const nu = { datum: tot.datum, waarde: tot.waarde, inleg: tot.inleg };
+    if (pts.length && pts[pts.length - 1].datum === nu.datum) pts[pts.length - 1] = nu; else pts.push(nu);
+  }
+  return pts;
+};
+window.apVanaf = (periode, pts) => {
+  const laatste = pts.length ? pts[pts.length - 1].datum : null;
+  if (!laatste || periode === 'alles') return '0000-00-00';
+  if (periode === 'dag') return pts.length > 1 ? pts[pts.length - 2].datum : laatste;
+  const d = new Date(laatste + 'T00:00:00Z');
+  if (periode === 'week') d.setUTCDate(d.getUTCDate() - 7);
+  else d.setUTCMonth(d.getUTCMonth() - ({ '1m': 1, '3m': 3, '1j': 12 }[periode] || 0));
+  return d.toISOString().slice(0, 10);
+};
+const PERIODE_NAAM = { dag: 'Sinds vorige meting', week: 'Afgelopen week', '1m': 'Afgelopen maand', '3m': 'Afgelopen 3 maanden', '1j': 'Afgelopen jaar', alles: 'Sinds de start' };
+
+dash.calc('periode', {
+  title: 'Resultaat in de gekozen periode',
+  description: 'Verandering van je waarde in de gekozen periode, min wat je in die periode hebt ingelegd.',
+  inputs: ['standen', 'live_totaal'],
+  fn: (standen, live_totaal) => {
+    const pts = window.apReeks(standen, live_totaal[0]);
+    const p = (dash.params().periode) || 'alles';
+    if (pts.length < 2) return [{ periode: p, resultaat: 0, pct: 0, vanaf: null, tot: null }];
+    const laatste = pts[pts.length - 1];
+    const vanaf = window.apVanaf(p, pts);
+    // het meetpunt op of vlak vóór het begin van de periode
+    const start = [...pts].reverse().find((x) => x.datum <= vanaf) || pts[0];
+    const res = (laatste.waarde - start.waarde) - (laatste.inleg - start.inleg);
+    return [{ periode: p, resultaat: rnd(res), pct: rnd(start.waarde ? (res / start.waarde) * 100 : 0), vanaf: start.datum, tot: laatste.datum }];
+  },
+});
+
+dash.calc('tx_alle', {
+  title: 'Alle transacties',
+  description: 'Je aan- en verkopen uit DEGIRO en de transacties die je zelf in de app hebt toegevoegd, nieuwste eerst.',
+  inputs: ['transacties', 'handmatig'],
+  fn: (transacties, handmatig) => {
+    const { txsoort = 'alle', txmeer = false } = dash.params();
+    const rijen = [
+    ...transacties.map((t, i) => ({ id: 'f' + i, datum: t.datum, soort: t.soort, ticker: t.ticker, naam: t.naam, aantal: num(t.aantal), prijs: num(t.koers), valuta: t.munt, bedrag: num(t.bedrag_eur), handmatig: false })),
+    ...handmatig.map((t) => {
+      const fx = t.valuta === 'USD' ? num(t.fx) || 1 : 1, bruto = (num(t.aantal) * num(t.prijs)) / fx;
+      return { id: t.id, datum: t.datum, soort: t.soort, ticker: String(t.ticker || '').toUpperCase(), naam: t.naam || String(t.ticker || '').toUpperCase(), aantal: num(t.aantal), prijs: num(t.prijs), valuta: t.valuta,
+        bedrag: rnd(t.soort === 'verkoop' ? bruto - num(t.kosten) : bruto + num(t.kosten)), handmatig: true };
+    }),
+  ].sort((a, b) => String(b.datum).localeCompare(String(a.datum)) || (b.handmatig - a.handmatig));
+    const gefilterd = txsoort === 'alle' ? rijen : rijen.filter((t) => t.soort === txsoort);
+    return txmeer ? gefilterd : gefilterd.map((t, i) => ({ ...t, verborgen: i >= 25 }));
+  },
+});
+
+// ===== Navigatie =====
+const TABS = ['overzicht', 'posities', 'transacties', 'nieuws', 'meer'];
+function toonTab(tab) {
+  if (!TABS.includes(tab)) tab = 'overzicht';
+  document.querySelectorAll('.ap-page').forEach((s) => { s.hidden = !(s.id === tab || s.id.startsWith(tab + '-')); });
+  document.querySelectorAll('.ap-tab').forEach((b) => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  try { dash.setLink(tab); } catch (e) {}
+  const top = document.querySelector('.ap'); if (top && top.scrollIntoView) top.scrollIntoView({ block: 'start' });
+}
+document.querySelectorAll('.ap-tab, .ap-goto').forEach((b) => b.addEventListener('click', () => toonTab(b.dataset.tab)));
+document.querySelectorAll('.ap-open-tx').forEach((b) => b.addEventListener('click', () => toonTab('transacties')));
+
+// Periode-knoppen
+const zetPeriode = (p) => {
+  document.querySelectorAll('.ap-chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.periode === p ? 'true' : 'false'));
+  dash.setParams({ periode: p });
+};
+document.querySelectorAll('.ap-chip').forEach((c) => c.addEventListener('click', () => zetPeriode(c.dataset.periode)));
+(() => { const p = dash.params().periode || 'alles'; document.querySelectorAll('.ap-chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.periode === p ? 'true' : 'false')); })();
+
+// ===== Overzicht =====
+const tot = () => (ok('live_totaal') && dash.data('live_totaal').data.length ? dash.data('live_totaal').data[0] : null);
+
+dash.draw('h-waarde', (el) => { const t = tot(); el.textContent = t ? fmt2(t.waarde) : '—'; });
+dash.draw('h-datum', (el) => { const t = tot(); el.textContent = t ? datumNL(t.datum) : '—'; });
+dash.draw('h-dag-datum', (el) => { const t = tot(); el.textContent = t && t.vorige ? '(' + datumKort(t.vorige) + ')' : ''; });
+dash.draw('h-dag', (el) => {
+  const t = tot();
+  el.replaceChildren();
+  if (!t) { el.textContent = '—'; return; }
+  const p = mk('span', 'ap-pill' + (t.dag < 0 ? ' neg' : ''), (t.dag < 0 ? '↘ ' : '↗ ') + sgn(t.dag) + '  (' + (t.dag_pct > 0 ? '+' : '') + pct.format(t.dag_pct) + '%)');
+  el.appendChild(p);
+});
+dash.draw('h-periode', (el) => {
+  const d = dash.data('periode');
+  if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
+  const r = d.data[0];
+  el.textContent = sgn(r.resultaat, fmt0) + ' (' + (r.pct > 0 ? '+' : '') + pct.format(r.pct) + '%)';
+  el.className = r.resultaat < 0 ? 'neg' : 'pos';
+});
+dash.draw('h-periode-naam', (el) => {
+  const d = dash.data('periode'); const r = d.status === 'ok' && d.data.length ? d.data[0] : null;
+  el.textContent = r ? (PERIODE_NAAM[r.periode] || 'Resultaat') + (r.vanaf && r.periode !== 'alles' ? ' (vanaf ' + datumKort(r.vanaf) + ')' : '') : 'Resultaat';
+});
+
+dash.draw('h-grafiek', (el) => {
+  const s = dash.data('standen'), t = tot();
+  el.replaceChildren();
+  if (s.status !== 'ok' || !t) { el.textContent = '—'; return; }
+  let pts = window.apReeks(s.data, t);
+  const per = dash.data('periode');
+  const vanaf = per.status === 'ok' && per.data.length && per.data[0].vanaf ? per.data[0].vanaf : '0000-00-00';
+  const sel = pts.filter((x) => x.datum >= vanaf);
+  pts = sel.length >= 2 ? sel : pts.slice(-2);
+  const W = Math.max(260, el.clientWidth), H = 170, m = { t: 12, r: 6, b: 22, l: 6 };
+  const parse = (d) => new Date(d + 'T00:00:00Z');
+  const x = d3.scaleTime().domain(d3.extent(pts, (d) => parse(d.datum))).range([m.l, W - m.r]);
+  const lo = d3.min(pts, (d) => Math.min(d.waarde, d.inleg)), hi = d3.max(pts, (d) => Math.max(d.waarde, d.inleg));
+  const y = d3.scaleLinear().domain([lo * 0.97, hi * 1.02]).range([H - m.b, m.t]);
+  const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Waarde van je portefeuille door de tijd');
+  const defs = svg.append('defs'); const g = defs.append('linearGradient').attr('id', 'apGrad').attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
+  g.append('stop').attr('offset', '0%').attr('stop-color', '#C8F26B').attr('stop-opacity', 0.35);
+  g.append('stop').attr('offset', '100%').attr('stop-color', '#C8F26B').attr('stop-opacity', 0);
+  svg.append('path').datum(pts).attr('fill', 'url(#apGrad)').attr('d', d3.area().x((d) => x(parse(d.datum))).y0(H - m.b).y1((d) => y(d.waarde)).curve(d3.curveMonotoneX));
+  svg.append('path').datum(pts).attr('fill', 'none').attr('stroke', 'rgba(242,247,244,.45)').attr('stroke-dasharray', '4 4').attr('stroke-width', 1.4)
+    .attr('d', d3.line().x((d) => x(parse(d.datum))).y((d) => y(d.inleg)).curve(d3.curveStepAfter));
+  svg.append('path').datum(pts).attr('fill', 'none').attr('stroke', '#C8F26B').attr('stroke-width', 2.4).attr('d', d3.line().x((d) => x(parse(d.datum))).y((d) => y(d.waarde)).curve(d3.curveMonotoneX));
+  const last = pts[pts.length - 1];
+  svg.append('circle').attr('cx', x(parse(last.datum))).attr('cy', y(last.waarde)).attr('r', 5).attr('fill', '#C8F26B');
+  const ticks = x.ticks(Math.min(4, pts.length));
+  svg.append('g').selectAll('text').data(ticks).join('text').attr('x', (d) => x(d)).attr('y', H - 4).attr('text-anchor', 'middle').attr('fill', 'rgba(242,247,244,.55)').attr('font-size', 11)
+    .text((d) => d.getUTCDate() + ' ' + MAANDEN[d.getUTCMonth()]);
+  const tip = mk('div', 'ap-tip'); tip.hidden = true; el.appendChild(tip);
+  const dot = svg.append('circle').attr('r', 4).attr('fill', '#fff').attr('opacity', 0);
+  svg.append('rect').attr('width', W).attr('height', H).attr('fill', 'transparent')
+    .on('pointermove', (ev) => {
+      const [mx] = d3.pointer(ev); const dt = x.invert(mx);
+      const i = d3.leastIndex(pts, (d) => Math.abs(parse(d.datum) - dt)); const d = pts[i];
+      dot.attr('cx', x(parse(d.datum))).attr('cy', y(d.waarde)).attr('opacity', 1);
+      tip.hidden = false; tip.style.left = Math.min(Math.max(x(parse(d.datum)), 70), W - 70) + 'px'; tip.style.top = y(d.waarde) + 'px';
+      tip.textContent = datumKort(d.datum) + ' · ' + fmt0(d.waarde) + ' · inleg ' + fmt0(d.inleg);
+    })
+    .on('pointerleave', () => { tip.hidden = true; dot.attr('opacity', 0); });
+});
+
+const tegel = (name, field, f = fmt0, kleur = false) => dash.draw(name, (el) => {
+  const t = tot(); if (!t) { el.textContent = '—'; return; }
+  el.textContent = f(t[field]);
+  if (kleur) el.className = 'ap-tile-v ' + (t[field] < 0 ? 'neg' : 'pos');
+});
+tegel('t-belegd', 'belegd');
+tegel('t-cash', 'cash');
+tegel('pos-cash', 'cash', fmt2);
+tegel('t-inleg', 'inleg');
+dash.draw('t-winst', (el) => { const t = tot(); if (!t) { el.textContent = '—'; return; } el.textContent = sgn(t.winst, fmt0); el.className = 'ap-tile-v ' + (t.winst < 0 ? 'neg' : 'pos'); });
+
+const verdeling = () => {
+  const d = dash.data('live'); if (d.status !== 'ok') return null;
+  const tot = d.data.reduce((s, r) => s + r.waarde, 0) || 1;
+  const cats = ['S&P 500 ETF', 'Aandelen', 'Crypto', 'Cash'];
+  return cats.map((c) => ({ cat: c, pct: (d.data.filter((r) => r.categorie === c).reduce((s, r) => s + r.waarde, 0) / tot) * 100 })).filter((c) => c.pct > 0);
+};
+const posVerdeling = () => {
+  const d = dash.data('live'); if (d.status !== 'ok') return null;
+  const rows = d.data.filter((r) => r.ticker !== 'CASH' && r.waarde > 0);
+  const tot = rows.reduce((s, r) => s + r.waarde, 0) || 1;
+  return { tot, rows: rows.map((r) => ({ ticker: r.ticker, naam: r.naam, waarde: r.waarde, pct: (r.waarde / tot) * 100, kleur: kleurVan(r.ticker) })) };
+};
+dash.draw('v-donut', (el) => {
+  el.replaceChildren(); const v = posVerdeling(); if (!v) { el.textContent = '—'; return; }
+  const S = 132, R = S / 2, w = 16;
+  const svg = d3.select(el).append('svg').attr('width', S).attr('height', S).attr('role', 'img').attr('aria-label', 'Verdeling per positie');
+  const g = svg.append('g').attr('transform', `translate(${R},${R})`);
+  const arcs = d3.pie().sort(null).value((x) => x.waarde).padAngle(0.012)(v.rows);
+  const tip = mk('div', 'ap-donut-c');
+  const big = mk('b', '', v.tot >= 1000 ? sp('€ ' + (v.tot / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + 'k') : fmt0(v.tot));
+  const sub = mk('span', '', 'belegd');
+  tip.append(mk('span', '', 'Belegd'), big, sub); sub.textContent = 'EUR';
+  g.selectAll('path').data(arcs).join('path').attr('d', d3.arc().innerRadius(R - w).outerRadius(R).cornerRadius(3)).attr('fill', (x) => x.data.kleur)
+    .on('pointerenter', (ev, x) => { tip.firstChild.textContent = x.data.ticker; big.textContent = pct.format(x.data.pct) + '%'; sub.textContent = fmt0(x.data.waarde); })
+    .on('pointerleave', () => { tip.firstChild.textContent = 'Belegd'; big.textContent = v.tot >= 1000 ? sp('€ ' + (v.tot / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + 'k') : fmt0(v.tot); sub.textContent = 'EUR'; });
+  el.appendChild(tip);
+});
+dash.draw('v-lijst', (el) => {
+  el.replaceChildren(); const v = posVerdeling(); if (!v) { el.textContent = '—'; return; }
+  v.rows.forEach((r) => {
+    const row = mk('div', 'ap-drow'); row.dataset.where = 'ticker=' + r.ticker;
+    const dot = mk('span', 'ap-dot'); dot.style.background = r.kleur; dot.style.marginRight = '0';
+    const p = mk('b', '', pct.format(r.pct) + '%');
+    row.append(dot, mk('span', '', r.ticker), p); el.appendChild(row);
+  });
+});
+dash.draw('v-balk', (el) => {
+  el.replaceChildren(); const v = verdeling(); if (!v) return;
+  v.forEach((c) => { const s = mk('span'); s.style.width = c.pct + '%'; s.style.background = KLEUR[c.cat]; s.title = c.cat; el.appendChild(s); });
+});
+dash.draw('v-legenda', (el) => {
+  el.replaceChildren(); const v = verdeling(); if (!v) { el.textContent = '—'; return; }
+  const naam = { 'S&P 500 ETF': 'S&P 500', 'Aandelen': 'Losse aandelen', 'Crypto': 'Crypto', 'Cash': 'Cash' };
+  v.forEach((c) => { const s = mk('span'); const dot = mk('span', 'ap-dot'); dot.style.background = KLEUR[c.cat]; s.append(dot, naam[c.cat] + ' ' + pct.format(c.pct) + '%'); el.appendChild(s); });
+});
+
+const PALET = ['#C8F26B', '#7FA8FF', '#5BC0A8', '#F2C14E', '#FF8A8A', '#B49CFF', '#F59E5B', '#6CD4E8', '#F07FB8', '#93A69E'];
+// vaste kleur per ticker (op volgorde van grootte), zodat lijst en donut dezelfde kleuren gebruiken
+const kleurVan = (ticker) => {
+  const d = dash.data('live'); if (d.status !== 'ok') return PALET[0];
+  const i = d.data.filter((r) => r.ticker !== 'CASH').findIndex((r) => r.ticker === ticker);
+  return PALET[(i < 0 ? 9 : i) % PALET.length];
+};
+function posRij(r, i) {
+  const row = mk('div', 'ap-row'); row.dataset.where = 'ticker=' + r.ticker;
+  const main = mk('div', 'ap-rowmain');
+  const av = mk('div', 'ap-av', (r.naam || r.ticker).charAt(0).toUpperCase());
+  const kl = kleurVan(r.ticker); av.style.background = kl + '26'; av.style.color = kl;
+  const l = mk('div', 'ap-row-l');
+  l.append(mk('div', 'ap-row-t', r.naam), mk('div', 'ap-row-s', r.ticker + ' · ' + nr.format(r.aantal) + '\u00a0st. · ' + (r.munt === 'USD' ? '$\u00a0' : '€\u00a0') + pct.format(r.koers)));
+  const rr = mk('div', 'ap-row-r');
+  const v = mk('div', 'ap-row-v', fmt2(r.waarde)); v.dataset.source = 'live'; v.dataset.field = 'waarde'; v.dataset.where = 'ticker=' + r.ticker;
+  const w = mk('div', 'ap-row-s ' + (r.winst < 0 ? 'neg' : 'pos'), sgn(r.winst, fmt0) + ' · ' + (r.winst_pct > 0 ? '+' : '') + pct.format(r.winst_pct) + '%');
+  w.dataset.source = 'live'; w.dataset.field = 'winst'; w.dataset.where = 'ticker=' + r.ticker;
+  const g = mk('div', 'ap-row-s', pct.format(r.weging) + '% van totaal');
+  rr.append(v, w, g); main.append(av, l); row.append(main, rr); return row;
+}
+dash.draw('top-posities', (el) => {
+  el.replaceChildren(); const d = dash.data('live'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  d.data.filter((r) => r.ticker !== 'CASH').slice(0, 4).forEach((r, i) => el.appendChild(posRij(r, i)));
+});
+dash.draw('pos-lijst', (el) => {
+  el.replaceChildren(); const d = dash.data('live'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  d.data.filter((r) => r.ticker !== 'CASH').forEach((r, i) => el.appendChild(posRij(r, i)));
+});
+
+// ===== Transacties =====
+dash.draw('tx-tickers', (el) => {
+  const d = dash.data('live');
+  el.replaceChildren(...(d.status === 'ok' ? d.data.filter((r) => r.ticker !== 'CASH') : []).map((r) => { const o = document.createElement('option'); o.value = r.ticker; o.label = r.naam; return o; }));
+});
+
+const leesForm = (f) => {
+  const fd = new FormData(f);
+  return { soort: fd.get('soort') || 'koop', ticker: String(fd.get('ticker') || '').toUpperCase().trim(), aantal: +fd.get('aantal') || 0, prijs: +fd.get('prijs') || 0,
+    valuta: fd.get('valuta') || 'USD', fx: +fd.get('fx') || 1, kosten: +fd.get('kosten') || 0, datum: String(fd.get('datum') || '') };
+};
+dash.draw('tx-preview', {
+  mount: (el) => {
+    const f = el.closest('form');
+    const upd = () => {
+      if (!f) return;
+      const t = leesForm(f);
+      if (!t.aantal || !t.prijs) { el.textContent = 'Vul aantal en prijs in om het bedrag in euro te zien.'; return; }
+      const bruto = (t.aantal * t.prijs) / (t.valuta === 'USD' ? t.fx : 1);
+      const totaal = t.soort === 'verkoop' ? bruto - t.kosten : bruto + t.kosten;
+      el.replaceChildren(t.soort === 'verkoop' ? 'Je ontvangt ongeveer ' : 'Je betaalt ongeveer ', mk('b', '', fmt2(totaal)),
+        ' (' + nr.format(t.aantal) + ' × ' + (t.valuta === 'USD' ? '$ ' : '€ ') + pct.format(t.prijs) + (t.valuta === 'USD' ? ' ÷ ' + nr.format(t.fx) : '') + (t.kosten ? (t.soort === 'verkoop' ? ' − ' : ' + ') + fmt2(t.kosten) + ' kosten' : '') + ')');
+    };
+    if (f) { f.addEventListener('input', upd); f.addEventListener('change', upd); }
+    upd();
+    return { upd };
+  },
+  update: (el, made) => { if (made && made.upd) made.upd(); },
+});
+
+document.querySelectorAll('#tx-form').forEach((f) => {
+  const datum = f.querySelector('[name=datum]');
+  if (datum && !datum.value) datum.value = new Date().toISOString().slice(0, 10);
+  const valuta = f.querySelector('[name=valuta]'), fx = f.querySelector('[name=fx]');
+  const syncFx = () => { if (fx && valuta) fx.disabled = valuta.value !== 'USD'; };
+  if (valuta) valuta.addEventListener('change', syncFx); syncFx();
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const t = leesForm(f);
+    const goed = t.ticker && t.aantal > 0 && t.prijs > 0 && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) && (t.valuta !== 'USD' || t.fx > 0);
+    let saved = false;
+    if (goed) {
+      try {
+        const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+        const live = dash.data('live'); const bekend = live.status === 'ok' ? live.data.find((r) => r.ticker === t.ticker) : null;
+        await db.collection(`data/users/${await user.id()}/portfolio/tx`).add({ ...t, naam: bekend ? bekend.naam : t.ticker, fx: t.valuta === 'USD' ? t.fx : 1, gemaakt: new Date().toISOString() });
+        saved = true;
+      } catch (e) { saved = false; }
+    }
+    document.querySelectorAll('#tx-ok').forEach((p) => { p.hidden = !saved; });
+    document.querySelectorAll('#tx-fout').forEach((p) => { p.hidden = saved; });
+    if (saved) { ['ticker', 'aantal', 'prijs'].forEach((n) => { const i = f.querySelector(`[name=${n}]`); if (i) i.value = ''; }); }
+  });
+});
+
+dash.draw('tx-aantal', (el) => {
+  const d = dash.data('tx_alle'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  const s = dash.params().txsoort || 'alle';
+  el.textContent = d.data.length + (s === 'koop' ? ' aankopen' : s === 'verkoop' ? ' verkopen' : ' transacties');
+});
+const zetTxSoort = (s) => {
+  document.querySelectorAll('.ap-segbtn').forEach((b) => b.setAttribute('aria-pressed', b.dataset.txsoort === s ? 'true' : 'false'));
+  dash.setParams({ txsoort: s, txmeer: false });
+};
+document.querySelectorAll('.ap-segbtn').forEach((b) => b.addEventListener('click', () => zetTxSoort(b.dataset.txsoort)));
+(() => { const s = dash.params().txsoort || 'alle'; document.querySelectorAll('.ap-segbtn').forEach((b) => b.setAttribute('aria-pressed', b.dataset.txsoort === s ? 'true' : 'false')); })();
+dash.draw('tx-lijst', (el) => {
+  el.replaceChildren(); const d = dash.data('tx_alle'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  if (!d.data.length) { el.append(mk('p', 'ap-note', 'Geen transacties van dit soort.')); return; }
+  const toon = d.data.filter((t) => !t.verborgen);
+  toon.forEach((t) => {
+    const row = mk('div', 'ap-row'); row.dataset.where = 'id=' + t.id;
+    const l = mk('div', 'ap-row-l');
+    const kop = mk('div', 'ap-row-t', t.naam); kop.append(mk('span', 'ap-tag ' + (t.soort === 'verkoop' ? 'verkoop' : 'koop'), t.soort === 'verkoop' ? 'Verkoop' : 'Koop'));
+    if (t.handmatig) kop.append(mk('span', 'ap-tag hand', 'handmatig'));
+    l.append(kop, mk('div', 'ap-row-s', datumNL(t.datum) + ' · ' + nr.format(t.aantal) + ' × ' + (t.valuta === 'USD' ? '$ ' : '€ ') + pct.format(t.prijs)));
+    const r = mk('div', 'ap-row-r');
+    const b = mk('div', 'ap-row-v ' + (t.soort === 'verkoop' ? 'pos' : ''), (t.soort === 'verkoop' ? '+ ' : '− ') + fmt2(t.bedrag)); b.dataset.source = 'tx_alle'; b.dataset.field = 'bedrag'; b.dataset.where = 'id=' + t.id;
+    r.append(b);
+    if (t.handmatig) {
+      const del = mk('button', 'ap-del', 'Verwijderen'); del.type = 'button';
+      del.addEventListener('click', async () => {
+        del.disabled = true;
+        try { const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); await db.doc(`data/users/${await user.id()}/portfolio/tx/${t.id}`).delete(); }
+        catch (e) { del.disabled = false; del.textContent = 'Niet gelukt'; }
+      });
+      r.append(del);
+    }
+    row.append(l, r); el.appendChild(row);
+  });
+  if (d.data.length > 25) {
+    const meer = !!dash.params().txmeer;
+    const m = mk('button', 'ap-link', meer ? 'Toon minder' : 'Toon alle ' + d.data.length); m.type = 'button'; m.style.marginTop = '10px';
+    m.addEventListener('click', () => dash.setParams({ txmeer: !meer })); el.appendChild(m);
+  }
+});
+
+// ===== Agenda =====
+dash.draw('ag-lijst', (el) => {
+  el.replaceChildren(); const d = dash.data('momenten_tabel'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  const vandaag = new Date().toISOString().slice(0, 10);
+  const komend = d.data.filter((m) => m.datum >= vandaag);
+  if (!komend.length) { el.append(mk('p', 'ap-note', 'Geen geplande momenten. Vraag Claude om de agenda bij te werken.')); return; }
+  komend.forEach((m) => {
+    const row = mk('div', 'ap-row'); row.dataset.where = 'id=' + m.id;
+    const l = mk('div', 'ap-row-l');
+    const t = mk('div', 'ap-row-t', m.wat); if (m.jij) t.append(mk('span', 'ap-tag koop', 'jouw aandeel'));
+    l.append(t, mk('div', 'ap-row-s', m.soort ? String(m.soort).charAt(0).toUpperCase() + String(m.soort).slice(1) : ''));
+    const r = mk('div', 'ap-row-r'); r.append(mk('div', 'ap-row-v', datumKort(m.datum)), mk('div', 'ap-row-s', m.tijd || ''));
+    row.append(l, r); el.appendChild(row);
+  });
+});
+
+// ===== Meer =====
+dash.draw('mp-lijst', (el) => {
+  el.replaceChildren(); const d = dash.data('mijlpalen'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  d.data.forEach((m, i) => {
+    const row = mk('div', 'ap-mp');
+    row.append(mk('div', 'ap-mp-ic ' + m.status, m.status === 'gehaald' ? '✓' : String(i + 1)));
+    const l = mk('div', 'ap-row-l'); l.style.flex = '1';
+    l.append(mk('div', 'ap-row-t', fmt0(m.doel) + ' · ' + m.naam),
+      mk('div', 'ap-row-s', m.status === 'gehaald' ? 'Gehaald in ' + m.wanneer : m.status === 'volgende' ? 'Nog ' + fmt0(m.nog) + ' · verwacht ' + m.wanneer : 'Verwacht ' + m.wanneer));
+    row.append(l); el.appendChild(row);
+  });
+});
+dash.draw('spaar', (el) => { const d = dash.data('kansenpot'); el.textContent = d.status === 'ok' && d.data.length ? fmt0(num(d.data[d.data.length - 1].bedrag)) : '—'; });
+dash.draw('les-lijst', (el) => {
+  el.replaceChildren(); const d = dash.data('lessen'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  [...d.data].sort((a, b) => String(b.datum).localeCompare(String(a.datum))).forEach((l) => {
+    const row = mk('div', 'ap-les');
+    const t = mk('div', 'ap-row-t', datumNL(l.datum)); t.append(mk('span', 'ap-tag ' + (l.soort === 'goed' ? 'koop' : 'verkoop'), l.soort === 'goed' ? 'Goed gedaan' : 'Leerpunt'));
+    row.append(t, mk('div', 'ap-row-s', l.wat_gebeurde), mk('div', 'ap-les-l', l.les)); el.appendChild(row);
+  });
+});
+
+// ===== Nieuws =====
+function nieuwsItem(n) {
+  const url = String(n.url || '');
+  const item = mk(/^https:\/\//.test(url) ? 'a' : 'div', 'ap-news');
+  if (item.tagName === 'A') { item.href = url; item.target = '_blank'; item.rel = 'noopener noreferrer'; }
+  item.dataset.where = 'url=' + url;
+  item.append(mk('div', 'ap-news-t', n.titel || ''));
+  if (n.samenvatting) item.append(mk('div', 'ap-news-s', n.samenvatting));
+  item.append(mk('div', 'ap-news-m', [n.ticker, datumNL(n.datum), n.bron].filter(Boolean).join(' · ')));
+  return item;
+}
+const nieuwsRijen = () => { const d = dash.data('nieuws'); return d.status === 'ok' ? [...d.data].sort((x, y) => String(y.datum).localeCompare(String(x.datum))) : null; };
+dash.draw('nieuws-top', (el) => {
+  el.replaceChildren(); const r = nieuwsRijen(); if (!r) { el.textContent = '—'; return; }
+  if (!r.length) { el.append(mk('p', 'ap-note', 'Nog geen nieuws opgehaald.')); return; }
+  r.slice(0, 3).forEach((n) => el.appendChild(nieuwsItem(n)));
+});
+dash.draw('nieuws-alle', (el) => {
+  el.replaceChildren(); const r = nieuwsRijen(); if (!r) { el.textContent = '—'; return; }
+  if (!r.length) { el.append(mk('p', 'ap-note', 'Nog geen nieuws opgehaald.')); return; }
+  r.slice(0, 30).forEach((n) => el.appendChild(nieuwsItem(n)));
+});
+dash.draw('nieuws-datum', (el) => { const r = nieuwsRijen(); el.textContent = r && r.length ? 'bijgewerkt ' + datumKort(r[0].datum) : '—'; });

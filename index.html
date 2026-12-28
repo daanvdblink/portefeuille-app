@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1512">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Portefeuille">
+<meta name="robots" content="noindex, nofollow">
+<title>Portefeuille</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+</head>
+<body>
+<style>
+  html, body { margin: 0; padding: 0; background: #0B1512; }
+  body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  :root { --font-anthropic-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .ap {
+    --ap-bg: #0B1512; --ap-card: #13201C; --ap-card2: #182822; --ap-line: rgba(200,242,107,.10);
+    --ap-fg: #F2F7F4; --ap-muted: #93A69E; --ap-lime: #C8F26B; --ap-lime-d: #9BC94A;
+    --ap-red: #FF8A8A; --ap-red-bg: rgba(229,83,75,.22); --ap-green-bg: rgba(200,242,107,.16);
+    background: radial-gradient(900px 420px at 10% -10%, rgba(200,242,107,.10), transparent 60%), var(--ap-bg);
+    color: var(--ap-fg); font-family: var(--font-anthropic-sans);
+    min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column;
+  }
+  .ap * { box-sizing: border-box; }
+  .ap [hidden] { display: none !important; }
+  .ap-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+  .ap-kicker { color: var(--ap-lime); font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; margin: 4px 0 0; }
+  .ap h1 { font-size: 34px; line-height: 1.1; margin: 4px 0 0; font-weight: 700; letter-spacing: -.02em; }
+  .ap h2 { font-size: 18px; margin: 0; font-weight: 650; }
+  .ap-sub { color: var(--ap-muted); margin: 6px 0 0; font-size: 15px; line-height: 1.45; }
+  .ap-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--ap-lime); color: #10200F; border: 0; border-radius: 14px; padding: 13px 18px; font: inherit; font-weight: 650; font-size: 16px; cursor: pointer; }
+  .ap-btn:active { transform: scale(.98); }
+  .ap-btn-ghost { background: transparent; color: var(--ap-lime); border: 1px solid var(--ap-line); padding: 10px 14px; font-size: 14px; }
+  .ap-hero { border-radius: 22px; padding: 20px 18px; border: 1px solid rgba(200,242,107,.18);
+    background: linear-gradient(160deg, #2C4A3B 0%, #1C3029 55%, #16241F 100%); }
+  .ap-label { color: rgba(242,247,244,.78); font-size: 15px; }
+  .ap-big { font-size: 40px; font-weight: 700; letter-spacing: -.02em; margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
+  .ap-pillrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ap-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; padding: 6px 10px; font-weight: 650; font-size: 14px; font-variant-numeric: tabular-nums; background: var(--ap-green-bg); color: var(--ap-lime); }
+  .ap-pill.neg { background: var(--ap-red-bg); color: var(--ap-red); }
+  .ap-pillnote { color: rgba(242,247,244,.7); font-size: 13px; }
+  .ap-sep { border: 0; border-top: 1px solid rgba(242,247,244,.12); margin: 16px 0; }
+  .ap-chips { display: flex; gap: 2px; justify-content: flex-end; flex-wrap: wrap; }
+  .ap-chip { background: transparent; border: 0; color: rgba(242,247,244,.75); font: inherit; font-size: 14px; padding: 7px 9px; border-radius: 10px; cursor: pointer; min-width: 34px; }
+  .ap-chip[aria-pressed="true"] { background: rgba(200,242,107,.16); color: var(--ap-lime); font-weight: 650; }
+  .ap-perrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .ap-perres { font-size: 13px; color: rgba(242,247,244,.75); }
+  .ap-chart { width: 100%; height: 170px; position: relative; }
+  .ap-chart svg { display: block; overflow: visible; }
+  .ap-tip { position: absolute; pointer-events: none; background: #0B1512; border: 1px solid rgba(200,242,107,.3); border-radius: 10px; padding: 6px 9px; font-size: 12px; white-space: nowrap; transform: translate(-50%, -110%); }
+  .ap-foot { display: flex; justify-content: space-between; color: rgba(242,247,244,.65); font-size: 12px; margin-top: 10px; gap: 8px; flex-wrap: wrap; }
+  .ap-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .ap-tile { background: var(--ap-card); border: 1px solid var(--ap-line); border-radius: 18px; padding: 14px 12px; min-width: 0; }
+  .ap-tile-l { color: var(--ap-muted); font-size: 13px; line-height: 1.3; }
+  .ap-tile-v { font-size: 18px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .ap-tile-s { color: var(--ap-muted); font-size: 12px; margin-top: 4px; }
+  .ap-card { background: var(--ap-card); border: 1px solid var(--ap-line); border-radius: 20px; padding: 16px; }
+  .ap-cardhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+  .ap-link { color: var(--ap-lime); background: none; border: 0; font: inherit; font-size: 14px; cursor: pointer; padding: 0; }
+  .ap-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--ap-line); }
+  .ap-row:first-child { border-top: 0; padding-top: 2px; }
+  .ap-row-l { min-width: 0; }
+  .ap-row-t { font-weight: 650; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ap-row-s { color: var(--ap-muted); font-size: 12.5px; margin-top: 3px; }
+  .ap-row-r { text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .ap-row-v { font-weight: 650; font-size: 15px; }
+  .pos { color: var(--ap-lime); } .neg { color: var(--ap-red); }
+  .ap-bar { height: 10px; border-radius: 6px; background: rgba(242,247,244,.08); overflow: hidden; display: flex; }
+  .ap-bar > span { display: block; height: 100%; }
+  .ap-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; color: var(--ap-muted); }
+  .ap-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .ap-donutwrap { display: flex; align-items: center; gap: 16px; }
+  .ap-donut { width: 132px; height: 132px; flex-shrink: 0; position: relative; }
+  .ap-donut-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .ap-donut-c b { font-size: 19px; } .ap-donut-c span { color: var(--ap-muted); font-size: 12px; }
+  .ap-dlist { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ap-drow { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .ap-drow span:nth-child(2) { flex: 1; color: var(--ap-fg); }
+  .ap-drow b { font-variant-numeric: tabular-nums; font-weight: 650; }
+  .ap-av { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 17px; flex-shrink: 0; }
+  .ap-rowmain { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .ap-tile-l svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; vertical-align: -2px; margin-right: 5px; }
+  .ap-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ap-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ap-field.wide { grid-column: 1 / -1; }
+  .ap-field span { color: var(--ap-muted); font-size: 13px; }
+  .ap-in { background: var(--ap-card2); border: 1px solid rgba(242,247,244,.14); color: var(--ap-fg); border-radius: 12px; padding: 12px; font: inherit; font-size: 16px; width: 100%; }
+  .ap-in:focus { outline: 2px solid var(--ap-lime); outline-offset: 1px; }
+  .ap-seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--ap-card2); border-radius: 12px; padding: 4px; gap: 4px; grid-column: 1 / -1; }
+  .ap-seg label { text-align: center; padding: 10px; border-radius: 9px; cursor: pointer; font-weight: 650; color: var(--ap-muted); }
+  .ap-seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .ap-seg label:has(input:checked) { background: var(--ap-lime); color: #10200F; }
+  .ap-seg label.verkoop:has(input:checked) { background: #E5534B; color: #fff; }
+  .ap-seg3 { grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
+  .ap-segbtn { background: none; border: 0; font: inherit; text-align: center; padding: 10px; border-radius: 9px; cursor: pointer; font-weight: 650; color: var(--ap-muted); }
+  .ap-segbtn[aria-pressed="true"] { background: var(--ap-lime); color: #10200F; }
+  .ap-segbtn.verkoop[aria-pressed="true"] { background: #E5534B; color: #fff; }
+  .ap-preview { grid-column: 1 / -1; background: var(--ap-card2); border-radius: 12px; padding: 12px; font-size: 14px; color: var(--ap-muted); }
+  .ap-preview b { color: var(--ap-fg); }
+  .ap-msg { grid-column: 1 / -1; font-size: 14px; margin: 0; }
+  .ap-del { background: none; border: 1px solid rgba(255,138,138,.35); color: var(--ap-red); border-radius: 8px; font: inherit; font-size: 12px; padding: 4px 8px; cursor: pointer; margin-top: 6px; }
+  .ap-tag { display: inline-block; font-size: 11px; font-weight: 650; padding: 2px 7px; border-radius: 6px; margin-left: 6px; vertical-align: middle; }
+  .ap-tag.koop { background: var(--ap-green-bg); color: var(--ap-lime); } .ap-tag.verkoop { background: var(--ap-red-bg); color: var(--ap-red); }
+  .ap-tag.hand { background: rgba(242,247,244,.1); color: var(--ap-muted); }
+  .ap-mp { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--ap-line); }
+  .ap-les { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid var(--ap-line); }
+  .ap-les:first-child { border-top: 0; padding-top: 2px; }
+  .ap-les .ap-row-s { margin-top: 0; line-height: 1.45; }
+  .ap-les .ap-les-l { color: var(--ap-fg); font-size: 13.5px; line-height: 1.45; }
+  .ap-mp:first-child { padding-top: 2px; }
+  .ap-news { display: block; text-decoration: none; color: inherit; padding: 12px 0; border-top: 1px solid var(--ap-line); }
+  .ap-news:first-child { border-top: 0; padding-top: 2px; }
+  .ap-news-t { font-weight: 650; font-size: 15px; line-height: 1.35; }
+  .ap-news-s { color: var(--ap-muted); font-size: 13.5px; line-height: 1.45; margin-top: 4px; }
+  .ap-news-m { color: var(--ap-muted); font-size: 12px; margin-top: 6px; }
+  .ap-mp:first-child { border-top: 0; }
+  .ap-mp-ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; background: rgba(242,247,244,.08); color: var(--ap-muted); font-size: 14px; }
+  .ap-mp-ic.gehaald { background: var(--ap-lime); color: #10200F; }
+  .ap-mp-ic.volgende { border: 2px solid var(--ap-lime); background: transparent; color: var(--ap-lime); }
+  .ap-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: #0B1512; border-top: 1px solid var(--ap-line); }
+  .ap-nav-in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); }
+  .ap-tab { background: none; border: 0; color: var(--ap-muted); font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; cursor: pointer; }
+  .ap-tab svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ap-tab[aria-current="page"] { color: var(--ap-lime); font-weight: 650; }
+  .ap-lock { position: fixed; inset: 0; z-index: 20; background: #0B1512; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .ap-lock-in { max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 14px; }
+  .ap-note { color: var(--ap-muted); font-size: 12.5px; line-height: 1.45; margin: 0; }
+  @media (max-width: 380px) { .ap-big { font-size: 34px; } .ap-tile-v { font-size: 16px; } .ap h1 { font-size: 30px; } }
+</style>
+
+<div class="ap">
+  <div class="ap-lock" id="ap-lock" hidden>
+    <div class="ap-lock-in">
+      <p class="ap-kicker">Portefeuille</p>
+      <h1>Open je app</h1>
+      <p class="ap-sub">Open de app via je persoonlijke link, of plak die link hieronder. Je gegevens zijn versleuteld en alleen met die link te lezen.</p>
+      <input class="ap-in" id="ap-lock-in" placeholder="Plak je persoonlijke link" autocomplete="off">
+      <button class="ap-btn" type="button" id="ap-lock-btn" style="justify-content:center">Openen</button>
+      <p class="ap-msg neg" id="ap-lock-fout" hidden>Deze link klopt niet. Kopieer hem opnieuw uit je chat met Claude.</p>
+    </div>
+  </div>
+  <main class="ap-main">
+
+    <!-- ============ OVERZICHT ============ -->
+    <section id="overzicht" class="ap-page">
+      <p class="ap-kicker">Jouw financiële overzicht</p>
+      <h1>Portefeuille</h1>
+      <p class="ap-sub">Volg je beleggingen en houd koers naar € 1 miljoen.</p>
+      <div style="margin-top:16px"><button class="ap-btn ap-open-tx" type="button">＋ Transactie toevoegen</button></div>
+    </section>
+
+    <section id="overzicht-hero" class="ap-page ap-hero" data-embeddable>
+      <div class="ap-label">Totale accountwaarde</div>
+      <div class="ap-big" data-draw="h-waarde" data-source="live_totaal" data-field="waarde" data-row="0">—</div>
+      <div class="ap-pillrow">
+        <span data-draw="h-dag" data-source="live_totaal" data-field="dag" data-row="0">—</span>
+        <span class="ap-pillnote">sinds vorige meting <span data-draw="h-dag-datum">—</span></span>
+      </div>
+      <hr class="ap-sep">
+      <div class="ap-perrow">
+        <span class="ap-perres"><span data-draw="h-periode-naam" data-source="periode">Resultaat</span>: <b data-draw="h-periode" data-source="periode" data-field="resultaat" data-row="0">—</b></span>
+        <div class="ap-chips" role="group" aria-label="Periode">
+          <button type="button" class="ap-chip" data-periode="dag" aria-pressed="false">D</button>
+          <button type="button" class="ap-chip" data-periode="week" aria-pressed="false">W</button>
+          <button type="button" class="ap-chip" data-periode="1m" aria-pressed="false">M</button>
+          <button type="button" class="ap-chip" data-periode="3m" aria-pressed="false">3M</button>
+          <button type="button" class="ap-chip" data-periode="1j" aria-pressed="false">J</button>
+          <button type="button" class="ap-chip" data-periode="alles" aria-pressed="true">Alles</button>
+        </div>
+      </div>
+      <div class="ap-chart" id="waarde-grafiek" data-draw="h-grafiek" data-source="standen live_totaal periode"></div>
+      <div class="ap-foot"><span>Waarde per meetmoment, inleg gestippeld</span><span>Koersen van <span data-draw="h-datum" data-source="live_totaal" data-field="datum" data-row="0">—</span></span></div>
+    </section>
+
+    <section id="overzicht-tegels" class="ap-page ap-tiles">
+      <div class="ap-tile"><div class="ap-tile-l"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/></svg>Belegd vermogen</div><div class="ap-tile-v" data-draw="t-belegd" data-source="live_totaal" data-field="belegd" data-row="0">—</div><div class="ap-tile-s">zonder cash</div></div>
+      <div class="ap-tile"><div class="ap-tile-l"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Winst / verlies</div><div class="ap-tile-v" data-draw="t-winst" data-source="live_totaal" data-field="winst" data-row="0">—</div><div class="ap-tile-s">t.o.v. inleg <span data-draw="t-inleg" data-source="live_totaal" data-field="inleg" data-row="0">—</span></div></div>
+      <div class="ap-tile"><div class="ap-tile-l"><svg viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4z"/><path d="M4 7V5a1 1 0 0 1 1-1h11M16 13h2"/></svg>Vrije ruimte</div><div class="ap-tile-v" data-draw="t-cash" data-source="live_totaal" data-field="cash" data-row="0">—</div><div class="ap-tile-s">niet belegd</div></div>
+    </section>
+
+    <section id="overzicht-verdeling" class="ap-page ap-card" data-embeddable>
+      <div class="ap-cardhead"><h2>Verdeling</h2></div>
+      <div class="ap-donutwrap">
+        <div class="ap-donut" data-draw="v-donut" data-source="live"></div>
+        <div class="ap-dlist" data-draw="v-lijst" data-source="live"></div>
+      </div>
+      <p class="ap-note" style="margin:14px 0 10px">Percentages van belegd vermogen (zonder cash).</p>
+      <div class="ap-bar" data-draw="v-balk" data-source="live"></div>
+      <div class="ap-legend" data-draw="v-legenda" data-source="live"></div>
+      <p class="ap-note" style="margin-top:6px">Per soort, inclusief cash · doel 30% S&amp;P · 70% losse aandelen</p>
+    </section>
+
+    <section id="overzicht-top" class="ap-page ap-card">
+      <div class="ap-cardhead"><h2>Mijn beleggingen</h2><button type="button" class="ap-link ap-goto" data-tab="posities">Alle posities ›</button></div>
+      <div data-draw="top-posities" data-source="live"></div>
+    </section>
+
+    <section id="overzicht-nieuws" class="ap-page ap-card">
+      <div class="ap-cardhead"><h2>Laatste nieuws</h2><button type="button" class="ap-link ap-goto" data-tab="nieuws">Alle nieuws ›</button></div>
+      <div data-draw="nieuws-top" data-source="nieuws"></div>
+    </section>
+
+    <!-- ============ POSITIES ============ -->
+    <section id="posities" class="ap-page" hidden>
+      <p class="ap-kicker">Posities</p>
+      <h1>Mijn beleggingen</h1>
+      <p class="ap-sub">Waarde, winst en weging per positie. Handmatig toegevoegde transacties tellen direct mee.</p>
+    </section>
+    <section id="posities-lijst" class="ap-page ap-card" hidden>
+      <div data-draw="pos-lijst" data-source="live"></div>
+    </section>
+    <section id="posities-cash" class="ap-page ap-card" hidden>
+      <div class="ap-row"><div class="ap-row-l"><div class="ap-row-t">Cash</div><div class="ap-row-s">vrije ruimte bij je broker</div></div><div class="ap-row-r"><div class="ap-row-v" data-draw="pos-cash" data-source="live_totaal" data-field="cash" data-row="0">—</div></div></div>
+    </section>
+
+    <!-- ============ TRANSACTIES ============ -->
+    <section id="transacties" class="ap-page" hidden>
+      <p class="ap-kicker">Transacties</p>
+      <h1>Aan- en verkopen</h1>
+      <p class="ap-sub">Voeg een aankoop of verkoop toe. Je portefeuille rekent direct mee.</p>
+    </section>
+    <section id="transacties-formulier" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Transactie toevoegen</h2></div>
+      <form class="ap-form" id="tx-form" autocomplete="off">
+        <div class="ap-seg" role="radiogroup" aria-label="Soort">
+          <label><input type="radio" name="soort" value="koop" checked>Koop</label>
+          <label class="verkoop"><input type="radio" name="soort" value="verkoop">Verkoop</label>
+        </div>
+        <label class="ap-field wide"><span>Aandeel of fonds</span>
+          <input class="ap-in" name="ticker" list="tx-tickers" placeholder="Ticker, bijv. NVDA" required>
+        </label>
+        <datalist id="tx-tickers" data-draw="tx-tickers" data-source="live"></datalist>
+        <label class="ap-field"><span>Aantal stuks</span><input class="ap-in" name="aantal" type="number" inputmode="decimal" step="any" min="0" required></label>
+        <label class="ap-field"><span>Prijs per stuk</span><input class="ap-in" name="prijs" type="number" inputmode="decimal" step="any" min="0" required></label>
+        <label class="ap-field"><span>Valuta</span>
+          <select class="ap-in" name="valuta"><option value="USD">Dollar ($)</option><option value="EUR">Euro (€)</option></select>
+        </label>
+        <label class="ap-field"><span>Koers EUR/USD</span><input class="ap-in" name="fx" type="number" inputmode="decimal" step="any" min="0" value="1.07"></label>
+        <label class="ap-field"><span>Kosten (€)</span><input class="ap-in" name="kosten" type="number" inputmode="decimal" step="any" min="0" value="3"></label>
+        <label class="ap-field"><span>Datum</span><input class="ap-in" name="datum" type="date" min="2026-01-01" max="2035-12-31" required></label>
+        <div class="ap-preview" data-draw="tx-preview">—</div>
+        <button class="ap-btn" type="submit" style="grid-column:1/-1;justify-content:center">Opslaan</button>
+        <p class="ap-msg pos" id="tx-ok" hidden>Opgeslagen. Je portefeuille is bijgewerkt.</p>
+        <p class="ap-msg neg" id="tx-fout" hidden>Dat is niet opgeslagen. Controleer de velden en probeer het opnieuw.</p>
+      </form>
+    </section>
+    <section id="transacties-export" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Doorgeven aan Claude</h2></div>
+      <p class="ap-note">Transacties die je hier invoert, staan alleen op dit toestel. Kopieer ze en plak ze in je chat met Claude, dan verwerk ik ze in je vaste overzicht.</p>
+      <div style="margin-top:12px"><button class="ap-btn ap-btn-ghost" type="button" id="ap-export">Kopieer mijn handmatige transacties</button></div>
+      <p class="ap-msg pos" id="ap-export-ok" hidden style="margin-top:8px">Gekopieerd. Plak het in je chat met Claude.</p>
+    </section>
+    <section id="transacties-lijst" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Geschiedenis</h2><span class="ap-note" data-draw="tx-aantal" data-source="tx_alle">—</span></div>
+      <div class="ap-seg ap-seg3" role="group" aria-label="Toon">
+        <button type="button" class="ap-segbtn" data-txsoort="alle" aria-pressed="true">Allebei</button>
+        <button type="button" class="ap-segbtn" data-txsoort="koop" aria-pressed="false">Koop</button>
+        <button type="button" class="ap-segbtn verkoop" data-txsoort="verkoop" aria-pressed="false">Verkoop</button>
+      </div>
+      <div data-draw="tx-lijst" data-source="tx_alle"></div>
+    </section>
+
+    <!-- ============ AGENDA ============ -->
+    <section id="nieuws" class="ap-page" hidden>
+      <p class="ap-kicker">Nieuws</p>
+      <h1>Nieuws en agenda</h1>
+      <p class="ap-sub">Het belangrijkste nieuws over jouw aandelen, en de momenten die eraan komen.</p>
+    </section>
+    <section id="nieuws-lijst" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Over jouw aandelen</h2><span class="ap-note" data-draw="nieuws-datum" data-source="nieuws">—</span></div>
+      <div data-draw="nieuws-alle" data-source="nieuws"></div>
+    </section>
+    <section id="nieuws-agenda" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Belangrijke momenten</h2></div>
+      <div data-draw="ag-lijst" data-source="momenten_tabel"></div>
+    </section>
+
+    <!-- ============ MEER ============ -->
+    <section id="meer" class="ap-page" hidden>
+      <p class="ap-kicker">Meer</p>
+      <h1>Doelen en logboek</h1>
+      <p class="ap-sub">Je mijlpalen op weg naar € 1 miljoen, je spaargeld en wat je hebt geleerd.</p>
+    </section>
+    <section id="meer-mijlpalen" class="ap-page ap-card" hidden data-embeddable>
+      <div class="ap-cardhead"><h2>Mijlpalen</h2></div>
+      <div data-draw="mp-lijst" data-source="mijlpalen"></div>
+    </section>
+    <section id="meer-spaargeld" class="ap-page ap-card" hidden>
+      <div class="ap-row"><div class="ap-row-l"><div class="ap-row-t">Spaargeld</div><div class="ap-row-s">privé, voor koopkansen en het koophuis</div></div><div class="ap-row-r"><div class="ap-row-v" data-draw="spaar" data-source="kansenpot" data-field="bedrag">—</div></div></div>
+    </section>
+    <section id="meer-lessen" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Logboek: wat ik leerde</h2></div>
+      <div data-draw="les-lijst" data-source="lessen"></div>
+    </section>
+    <section id="meer-info" class="ap-page ap-card" hidden>
+      <p class="ap-note">Koersen en nieuws worden elke werkdag rond 23:00 bijgewerkt. Handmatige transacties staan alleen op dit toestel; geef ze door aan Claude om ze in je vaste overzicht te verwerken. Geen financieel advies.</p>
+    </section>
+
+  </main>
+
+  <nav class="ap-nav" aria-label="Menu">
+    <div class="ap-nav-in">
+      <button type="button" class="ap-tab" data-tab="overzicht" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Overzicht</button>
+      <button type="button" class="ap-tab" data-tab="posities"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Posities</button>
+      <button type="button" class="ap-tab" data-tab="transacties"><svg viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Transacties</button>
+      <button type="button" class="ap-tab" data-tab="nieuws"><svg viewBox="0 0 24 24"><path d="M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v10a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3"/></svg>Nieuws</button>
+      <button type="button" class="ap-tab" data-tab="meer"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 4-6 7-6s6 2 7 6"/></svg>Meer</button>
+    </div>
+  </nav>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="runtime.js"></script>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+<script src="extra.js"></script>
+</body>
+</html>
