@@ -136,8 +136,8 @@ dash.calc('tx_alle', {
 });
 
 // ===== Navigatie =====
-const TABS = ['overzicht', 'posities', 'transacties', 'nieuws', 'instellingen', 'toekomst', 'vergelijk', 'doelen', 'logboek', 'over'];
-const OUDER = { toekomst: 'instellingen', vergelijk: 'instellingen', doelen: 'instellingen', logboek: 'instellingen', over: 'instellingen' };
+const TABS = ['overzicht', 'posities', 'transacties', 'nieuws', 'instellingen', 'toekomst', 'vergelijk', 'doelen', 'logboek', 'over', 'detail'];
+const OUDER = { detail: 'posities', toekomst: 'instellingen', vergelijk: 'instellingen', doelen: 'instellingen', logboek: 'instellingen', over: 'instellingen' };
 function toonTab(tab) {
   if (!TABS.includes(tab)) tab = 'overzicht';
   document.querySelectorAll('.ap-page').forEach((s) => { s.hidden = !(s.id === tab || s.id.startsWith(tab + '-')); });
@@ -300,7 +300,11 @@ function posRij(r, i) {
   const w = mk('div', 'ap-row-s ' + (r.winst < 0 ? 'neg' : 'pos'), sgn(r.winst, fmt0) + ' · ' + (r.winst_pct > 0 ? '+' : '') + pct.format(r.winst_pct) + '%');
   w.dataset.source = 'live'; w.dataset.field = 'winst'; w.dataset.where = 'ticker=' + r.ticker;
   const g = mk('div', 'ap-row-s', pct.format(r.weging) + '% van totaal');
-  rr.append(v, w, g); main.append(av, l); row.append(main, rr); return row;
+  rr.append(v, w, g); main.append(av, l); row.append(main, rr);
+  row.classList.add('ap-klik'); row.setAttribute('role', 'button'); row.tabIndex = 0;
+  const open = () => { dash.setParams({ detail: r.ticker }); toonTab('detail'); };
+  row.addEventListener('click', open); row.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+  return row;
 }
 dash.draw('top-posities', (el) => {
   el.replaceChildren(); const d = dash.data('live'); if (d.status !== 'ok') { el.textContent = '—'; return; }
@@ -791,4 +795,98 @@ dash.draw('over-status', (el) => {
     if (oud && oud !== d) l.append(mk('div', 'ap-row-s', 'oudste koers: ' + datumKort(oud)));
     row.append(l, mk('div', 'ap-row-v', d ? datumNL(d) : '—')); el.appendChild(row);
   });
+});
+
+// ===== Maandinleg-teller =====
+const VASTE_INLEG = 750;
+dash.calc('inleg_maand', {
+  title: 'Maandinleg in de S&P 500',
+  description: 'Wat je deze maand in je S&P 500-ETF (VUAA) hebt gekocht, tegenover je vaste maandinleg van € 750.',
+  inputs: ['tx_alle'],
+  fn: (tx_alle) => {
+    const maand = new Date().toISOString().slice(0, 7);
+    const vuaa = tx_alle.filter((t) => String(t.datum).slice(0, 7) === maand && t.ticker === 'VUAA');
+    const som = vuaa.reduce((s, t) => s + (t.soort === 'verkoop' ? -num(t.bedrag) : num(t.bedrag)), 0);
+    return [{ maand, vuaa: rnd(som), doel: VASTE_INLEG, aankopen: vuaa.filter((t) => t.soort !== 'verkoop').length }];
+  },
+});
+dash.draw('sig-inleg', (el) => {
+  el.replaceChildren(); const d = dash.data('inleg_maand'); if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
+  const r = d.data[0]; const box = mk('div', 'ap-sig');
+  const MND = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+  const klaar = r.vuaa >= r.doel;
+  const h = mk('div', 'ap-sig-h'); h.append(mk('span', '', 'S&P 500-inleg ' + MND[+r.maand.slice(5) - 1]), mk('b', klaar ? 'pos' : '', fmt0(Math.max(0, r.vuaa)) + ' van ' + fmt0(r.doel) + (klaar ? ' ✓' : '')));
+  const bar = mk('div', 'ap-bar'); bar.style.margin = '10px 0 6px'; const s = mk('span'); s.style.width = Math.min(100, (Math.max(0, r.vuaa) / r.doel) * 100) + '%'; s.style.background = klaar ? '#C8F26B' : '#F2C14E'; bar.append(s);
+  const dagen = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate();
+  box.append(h, bar, mk('div', 'ap-note', klaar ? 'Je vaste maandinleg zit erin.' : 'Nog ' + fmt0(r.doel - Math.max(0, r.vuaa)) + ' in VUAA om je vaste inleg te halen · nog ' + dagen + ' dagen deze maand.'));
+  el.appendChild(box);
+});
+
+// ===== Box 3-peildatum =====
+dash.draw('box3', (el) => {
+  el.replaceChildren(); const d = dash.data('peildatum'); const t = tot(); const lv = dash.data('live');
+  if (d.status !== 'ok' || !t) { el.textContent = '—'; return; }
+  const nu = new Date(); const volgend = new Date(nu.getFullYear() + 1, 0, 1); const dagen = Math.ceil((volgend - nu) / 86400000);
+  const rijen = [...d.data].sort((x, y) => String(y.jaar).localeCompare(String(x.jaar)));
+  rijen.forEach((r, i) => {
+    const row = mk('div', 'ap-row'); const l = mk('div', 'ap-row-l');
+    const vorige = rijen[i + 1];
+    l.append(mk('div', 'ap-row-t', '1 januari ' + r.jaar), mk('div', 'ap-row-s', vorige ? 'verschil met ' + vorige.jaar + ': ' + sgn(num(r.waarde_eur) - num(vorige.waarde_eur), fmt0) : 'aandelen ' + fmt0(num(r.aandelen_eur)) + ' · ETF ' + fmt0(num(r.etf_eur)) + ' · crypto ' + fmt0(num(r.crypto_eur))));
+    row.append(l, mk('div', 'ap-row-v', fmt0(num(r.waarde_eur)))); el.appendChild(row);
+  });
+  const per = (c) => (lv.status === 'ok' ? lv.data.filter((x) => x.categorie === c).reduce((s, x) => s + x.waarde, 0) : 0);
+  const kop = mk('div', 'ap-row'); const l = mk('div', 'ap-row-l');
+  l.append(mk('div', 'ap-row-t', 'Peildatum 1 januari ' + volgend.getFullYear()), mk('div', 'ap-row-s', 'nog ' + dagen + (dagen === 1 ? ' dag' : ' dagen') + ' · stand nu: aandelen ' + fmt0(per('Aandelen')) + ', ETF ' + fmt0(per('S&P 500 ETF')) + ', crypto ' + fmt0(per('Crypto')) + ', cash ' + fmt0(per('Cash'))));
+  kop.append(l, mk('div', 'ap-row-v', fmt0(t.waarde))); el.appendChild(kop);
+  el.append(mk('p', 'ap-note', 'De slotkoersen van 31 december bepalen je waarde op de peildatum. Die wordt op 1 januari automatisch vastgelegd. Geen belastingadvies.'));
+});
+
+// ===== Positie-detail =====
+dash.calc('detail_sel', {
+  title: 'Gekozen positie', description: 'De positie die je hebt aangetikt.', inputs: ['live'],
+  fn: (live) => [{ ticker: dash.params().detail || '', bestaat: live.some((r) => r.ticker === dash.params().detail) }],
+});
+const detailTicker = () => { const d = dash.data('detail_sel'); return d.status === 'ok' && d.data.length ? d.data[0].ticker : ''; };
+const detailRij = () => { const t = detailTicker(); const d = dash.data('live'); return d.status === 'ok' ? d.data.find((r) => r.ticker === t) : null; };
+const mntS = (m) => (m === 'USD' ? '$\u00a0' : '€\u00a0');
+dash.draw('detail-kop', (el) => {
+  el.replaceChildren(); const r = detailRij(); if (!r) { el.append(mk('p', 'ap-sub', 'Kies een positie in de lijst.')); return; }
+  el.append(mk('p', 'ap-kicker', r.ticker + ' · ' + r.categorie), mk('h1', '', r.naam));
+  const w = mk('div', 'ap-big', fmt2(r.waarde)); w.style.marginBottom = '4px';
+  const p = mk('span', 'ap-pill' + (r.winst < 0 ? ' neg' : ''), sgn(r.winst, fmt0) + ' (' + (r.winst_pct > 0 ? '+' : '') + pct.format(r.winst_pct) + '%)');
+  el.append(w, p);
+});
+dash.draw('detail-cijfers', (el) => {
+  el.replaceChildren(); const r = detailRij(); if (!r) { el.textContent = '—'; return; }
+  const g = mk('div', 'ap-dgrid');
+  const c = (l, v) => { const x = mk('div'); x.append(mk('span', '', l), mk('b', '', v)); return x; };
+  const gak = r.aantal ? r.kostprijs / r.aantal : 0;
+  g.append(c('Aantal', nr.format(r.aantal)), c('Koers', mntS(r.munt) + pct.format(r.koers)), c('Jouw GAK (in €, incl. kosten)', fmt2(gak)), c('Betaald', fmt0(r.kostprijs)), c('Weging in portefeuille', pct.format(r.weging) + '%'), c('Koers van', datumNL(r.datum)));
+  const rv = dash.data('rabi_vergelijk'), kg = dash.data('kansen_gak');
+  const rb = rv.status === 'ok' ? rv.data.find((x) => x.ticker === r.ticker) : null, k = kg.status === 'ok' ? kg.data.find((x) => x.ticker === r.ticker) : null;
+  if (rb && rb.rabi_pct) g.append(c('Weging bij Rabi', pct.format(rb.rabi_pct) + '% (jij ' + pct.format(rb.jij_pct) + '%)'));
+  if (k && k.gak) g.append(c("Rabi's GAK", mntS(k.munt) + pct.format(k.gak) + (k.afstand_pct !== null ? ' (' + (k.afstand_pct > 0 ? '+' : '') + pct.format(k.afstand_pct) + '%)' : '')));
+  el.append(g);
+  const regel = mk('div', 'ap-regel');
+  if (r.categorie === 'Crypto') regel.append(mk('b', '', 'Jouw regel: '), 'geen crypto meer bijkopen, verkopen rond break-even (' + fmt2(gak) + ') en de opbrengst naar de S&P 500.');
+  else if (r.categorie === 'S&P 500 ETF') regel.append(mk('b', '', 'Jouw regel: '), 'elke maand vast € 750 erin; bij een crash van 10, 20 of 30% bekijk je je kansenpot.');
+  else regel.append(mk('b', '', 'Jouw regel: '), 'verkopen als het verhaal kapot is, niet als de koers daalt. Verkoopt Rabi, dan ga je mee en zoek je uit waarom.');
+  el.append(regel);
+});
+dash.draw('detail-tx', (el) => {
+  el.replaceChildren(); const t = detailTicker(); const d = dash.data('tx_alle'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  const l = d.data.filter((x) => x.ticker === t);
+  if (!l.length) { el.append(mk('p', 'ap-note', 'Geen transacties gevonden' + (dash.params().txsoort && dash.params().txsoort !== 'alle' ? ' (let op: het filter bij Transacties staat aan)' : '') + '.')); return; }
+  l.forEach((x) => {
+    const row = mk('div', 'ap-row'); const ll = mk('div', 'ap-row-l');
+    const kop = mk('div', 'ap-row-t', datumNL(x.datum)); kop.append(mk('span', 'ap-tag ' + (x.soort === 'verkoop' ? 'verkoop' : 'koop'), x.soort === 'verkoop' ? 'Verkoop' : 'Koop'));
+    ll.append(kop, mk('div', 'ap-row-s', nr.format(x.aantal) + ' × ' + mntS(x.valuta) + pct.format(x.prijs)));
+    row.append(ll, mk('div', 'ap-row-v ' + (x.soort === 'verkoop' ? 'pos' : ''), (x.soort === 'verkoop' ? '+ ' : '− ') + fmt2(x.bedrag))); el.appendChild(row);
+  });
+});
+dash.draw('detail-nieuws', (el) => {
+  el.replaceChildren(); const t = detailTicker(); const r = nieuwsRijen(); if (!r) { el.textContent = '—'; return; }
+  const l = r.filter((n) => n.ticker === t);
+  if (!l.length) { el.append(mk('p', 'ap-note', 'Nog geen nieuws over dit aandeel.')); return; }
+  l.slice(0, 10).forEach((n) => el.appendChild(nieuwsItem(n)));
 });

@@ -137,6 +137,13 @@
   .ap-rabi-bars i { display: block; height: 7px; border-radius: 4px; background: rgba(242,247,244,.08); overflow: hidden; }
   .ap-rabi-bars i em { display: block; height: 100%; border-radius: 4px; }
   .ap-rabi-bars b { text-align: right; color: var(--ap-fg); font-variant-numeric: tabular-nums; }
+  .ap-row.ap-klik { cursor: pointer; }
+  .ap-row.ap-klik:active { opacity: .7; }
+  .ap-dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+  .ap-dgrid span { display: block; color: var(--ap-muted); font-size: 12.5px; }
+  .ap-dgrid b { display: block; font-size: 16px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .ap-regel { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--ap-card2); font-size: 13.5px; line-height: 1.45; }
+  .ap-regel b { color: var(--ap-lime); }
   .ap-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .ap-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .ap-field.wide { grid-column: 1 / -1; }
@@ -237,6 +244,7 @@
 
     <section id="overzicht-signalen" class="ap-page ap-card">
       <div class="ap-cardhead"><h2>Signalen</h2><span class="ap-note">jouw eigen spelregels</span></div>
+      <div data-draw="sig-inleg" data-source="inleg_maand"></div>
       <div data-draw="sig-crash" data-source="crash"></div>
       <div data-draw="sig-crypto" data-source="crypto_be"></div>
     </section>
@@ -284,6 +292,23 @@
     </section>
     <section id="posities-cash" class="ap-page ap-card" hidden>
       <div class="ap-row"><div class="ap-row-l"><div class="ap-row-t">Cash</div><div class="ap-row-s">vrije ruimte bij je broker</div></div><div class="ap-row-r"><div class="ap-row-v" data-draw="pos-cash" data-source="live_totaal" data-field="cash" data-row="0">—</div></div></div>
+    </section>
+
+    <!-- ============ POSITIE-DETAIL ============ -->
+    <section id="detail" class="ap-page" hidden>
+      <button type="button" class="ap-back ap-goto" data-tab="posities">‹ Posities</button>
+      <div data-draw="detail-kop" data-source="detail_sel live">—</div>
+    </section>
+    <section id="detail-cijfers" class="ap-page ap-card" hidden>
+      <div data-draw="detail-cijfers" data-source="detail_sel live rabi_vergelijk kansen_gak">—</div>
+    </section>
+    <section id="detail-tx" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Jouw aan- en verkopen</h2></div>
+      <div data-draw="detail-tx" data-source="detail_sel tx_alle">—</div>
+    </section>
+    <section id="detail-nieuws" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Nieuws</h2></div>
+      <div data-draw="detail-nieuws" data-source="detail_sel nieuws">—</div>
     </section>
 
     <!-- ============ TRANSACTIES ============ -->
@@ -408,6 +433,10 @@
       <div class="ap-cardhead"><h2>Mijlpalen</h2></div>
       <div data-draw="mp-lijst" data-source="mijlpalen"></div>
     </section>
+    <section id="doelen-box3" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Box 3-peildatum</h2><span class="ap-note">waarde op 1 januari</span></div>
+      <div data-draw="box3" data-source="peildatum live_totaal live"></div>
+    </section>
     <section id="doelen-spaargeld" class="ap-page ap-card" hidden>
       <div class="ap-row"><div class="ap-row-l"><div class="ap-row-t">Spaargeld</div><div class="ap-row-s">privé, voor koopkansen en het koophuis</div></div><div class="ap-row-r"><div class="ap-row-v" data-draw="spaar" data-source="kansenpot" data-field="bedrag">—</div></div></div>
     </section>
@@ -448,9 +477,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-<script src="runtime.js?v=1798452901"></script>
-<script src="calc.js?v=1798452901"></script>
-<script src="app.js?v=1798452901"></script>
-<script src="extra.js?v=1798452901"></script>
+<script src="runtime.js?v=1798453089"></script>
+<script src="calc.js?v=1798453089"></script>
+<script src="app.js?v=1798453089"></script>
+<script src="extra.js?v=1798453089"></script>
 </body>
 </html>

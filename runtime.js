@@ -2,7 +2,7 @@
 // Laadt de versleutelde data, ontsleutelt die met de sleutel uit je persoonlijke link,
 // en voert dezelfde berekeningen en tekeningen uit als de Claude-versie.
 (function () {
-  const SETS = ['posities', 'transacties', 'inleg', 'standen', 'nieuws', 'momenten', 'lessen', 'kansenpot', 'rabi', 'maandstanden', 'weekstanden', 'markten', 'koersen', 'volglijst'];
+  const SETS = ['posities', 'transacties', 'inleg', 'standen', 'nieuws', 'momenten', 'lessen', 'kansenpot', 'rabi', 'maandstanden', 'weekstanden', 'markten', 'koersen', 'volglijst', 'peildatum'];
   const calcs = {}, draws = {}, raw = {};
   let cache = {}, status = 'loading';
   let params = {};
