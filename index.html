@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B1512">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -29,6 +29,7 @@
   }
   .ap * { box-sizing: border-box; }
   .ap [hidden] { display: none !important; }
+  .ap, .ap button, .ap input, .ap select, .ap label, .ap a { touch-action: manipulation; }
   .ap-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
   .ap-kicker { color: var(--ap-lime); font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; margin: 4px 0 0; }
   .ap h1 { font-size: 34px; line-height: 1.1; margin: 4px 0 0; font-weight: 700; letter-spacing: -.02em; }
@@ -46,11 +47,11 @@
   .ap-pill.neg { background: var(--ap-red-bg); color: var(--ap-red); }
   .ap-pillnote { color: rgba(242,247,244,.7); font-size: 13px; }
   .ap-sep { border: 0; border-top: 1px solid rgba(242,247,244,.12); margin: 16px 0; }
-  .ap-chips { display: flex; gap: 2px; justify-content: flex-end; flex-wrap: wrap; }
-  .ap-chip { background: transparent; border: 0; color: rgba(242,247,244,.75); font: inherit; font-size: 14px; padding: 7px 9px; border-radius: 10px; cursor: pointer; min-width: 34px; }
+  .ap-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; order: -1; }
+  .ap-chip { background: transparent; border: 0; color: rgba(242,247,244,.75); font: inherit; font-size: 14px; padding: 8px 0; border-radius: 10px; cursor: pointer; min-width: 0; touch-action: manipulation; }
   .ap-chip[aria-pressed="true"] { background: rgba(200,242,107,.16); color: var(--ap-lime); font-weight: 650; }
-  .ap-perrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
-  .ap-perres { font-size: 13px; color: rgba(242,247,244,.75); }
+  .ap-perrow { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+  .ap-perres { font-size: 13px; color: rgba(242,247,244,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
   .ap-chart { width: 100%; height: 170px; position: relative; }
   .ap-chart svg { display: block; overflow: visible; }
   .ap-tip { position: absolute; pointer-events: none; background: #0B1512; border: 1px solid rgba(200,242,107,.3); border-radius: 10px; padding: 6px 9px; font-size: 12px; white-space: nowrap; transform: translate(-50%, -110%); }
