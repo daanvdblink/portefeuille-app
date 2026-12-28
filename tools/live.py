@@ -60,6 +60,7 @@ def stooq(sym):
         tekst = haal("https://stooq.com/q/d/l/?s=" + urllib.parse.quote(sym) + "&i=d", json_=False)
         rijen = [r for r in csv.DictReader(io.StringIO(tekst)) if r.get("Close")]
         if not rijen:
+            print("stooq", sym, "geen data:", tekst[:60].replace("\n", " "), file=sys.stderr)
             return None
         laatste, vorige = rijen[-1], (rijen[-2] if len(rijen) > 1 else None)
         return {"koers": float(laatste["Close"]), "vorige": float(vorige["Close"]) if vorige else None, "munt": "", "tijd": laatste["Date"] + "T22:00"}
@@ -77,6 +78,44 @@ def stooq_symbolen(yahoo):
         base, beurs = yahoo.split(".", 1)
         return [base.lower() + "." + {"AS": "nl", "DE": "de"}.get(beurs, beurs.lower())]
     return [yahoo.lower() + ".us"]
+
+
+# ---------- bron 2b: Google Finance (pagina, zonder sleutel) ----------
+import re
+
+GVAST = {"^GSPC": [".INX:INDEXSP"], "^IXIC": [".IXIC:INDEXNASDAQ"], "^AEX": ["AEX:INDEXEURO"], "^GDAXI": ["DAX:INDEXDB"],
+         "^STOXX50E": ["SX5E:INDEXSTOXX"], "EURUSD=X": ["EUR-USD"]}
+
+
+def g_getal(t):
+    t = re.sub(r"[^0-9.,\-]", "", t or "")
+    return float(t.replace(",", "")) if t else None
+
+
+def google_symbolen(yahoo):
+    if yahoo in GVAST:
+        return GVAST[yahoo]
+    if "." in yahoo:
+        base, beurs = yahoo.split(".", 1)
+        return [base + ":" + {"AS": "AMS", "DE": "ETR"}.get(beurs, beurs)]
+    return [yahoo + ":NASDAQ", yahoo + ":NYSE"]
+
+
+def google(sym):
+    try:
+        html = haal("https://www.google.com/finance/quote/" + urllib.parse.quote(sym, safe=":.-") + "?hl=en", json_=False)
+        m = re.search(r'data-last-price="([0-9.]+)"', html)
+        if not m:
+            print("google", sym, "geen koers in pagina", file=sys.stderr)
+            return None
+        ts = re.search(r'data-last-normal-market-timestamp="([0-9]+)"', html)
+        munt = re.search(r'data-currency-code="([A-Z]{3})"', html)
+        pv = re.search(r"Previous close</div>.*?<div[^>]*>([^<]+)</div>", html, re.S)
+        return {"koers": float(m.group(1)), "vorige": g_getal(pv.group(1)) if pv else None, "munt": munt.group(1) if munt else "",
+                "tijd": tijd_ams(int(ts.group(1))) if ts else datetime.now(AMS).strftime("%Y-%m-%dT%H:%M")}
+    except Exception as e:  # noqa: BLE001
+        print("google", sym, e, file=sys.stderr)
+        return None
 
 
 # ---------- bron 3: CoinGecko voor crypto ----------
@@ -108,6 +147,13 @@ def alle_koersen(symbolen):
     crypto = [s.split("-")[0] for s in ontbreekt if s.endswith("-EUR")]
     res.update(coingecko(crypto))
     eurusd = res.get("EURUSD=X")
+    for s in [s for s in symbolen if s not in res and not s.endswith("-EUR")]:
+        for kand in google_symbolen(s):
+            q = google(kand)
+            if q:
+                res[s] = q
+                break
+    print(f"na google: {len(res)}/{len(symbolen)}")
     for s in [s for s in symbolen if s not in res and not s.endswith("-EUR")]:
         for kand in stooq_symbolen(s):
             q = stooq(kand)
