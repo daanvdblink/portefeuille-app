@@ -136,11 +136,13 @@ dash.calc('tx_alle', {
 });
 
 // ===== Navigatie =====
-const TABS = ['overzicht', 'posities', 'transacties', 'nieuws', 'toekomst'];
+const TABS = ['overzicht', 'posities', 'transacties', 'nieuws', 'instellingen', 'toekomst', 'vergelijk', 'doelen', 'logboek', 'over'];
+const OUDER = { toekomst: 'instellingen', vergelijk: 'instellingen', doelen: 'instellingen', logboek: 'instellingen', over: 'instellingen' };
 function toonTab(tab) {
   if (!TABS.includes(tab)) tab = 'overzicht';
   document.querySelectorAll('.ap-page').forEach((s) => { s.hidden = !(s.id === tab || s.id.startsWith(tab + '-')); });
-  document.querySelectorAll('.ap-tab').forEach((b) => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const navTab = OUDER[tab] || tab;
+  document.querySelectorAll('.ap-tab').forEach((b) => { if (b.dataset.tab === navTab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   try { dash.setLink(tab); } catch (e) {}
   const top = document.querySelector('.ap'); if (top && top.scrollIntoView) top.scrollIntoView({ block: 'start' });
 }
@@ -594,3 +596,45 @@ dash.draw('tk-uit', {
   update: (el, made) => { if (made && made.render) made.render(); },
 });
 dash.draw('nieuws-datum', (el) => { const r = nieuwsRijen(); el.textContent = r && r.length ? 'bijgewerkt ' + datumKort(r[0].datum) : '—'; });
+
+// ===== Jij vs de S&P 500 =====
+dash.draw('vg-hero', (el) => {
+  el.replaceChildren(); const d = dash.data('sp_vergelijk');
+  if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
+  const r = d.data[0]; const v = num(r.verschil);
+  el.append(mk('div', 'ap-label', 'Jij tegenover alles in de S&P 500'),
+    mk('div', 'ap-big ' + (v < 0 ? 'neg' : 'pos'), sgn(v, fmt0)),
+    mk('div', 'ap-pillnote', v >= 0 ? 'Je doet het tot nu toe beter dan de S&P 500.' : 'De S&P 500 had tot nu toe meer opgeleverd.'));
+  const g = mk('div', 'ap-vg');
+  const b = (l, w) => { const x = mk('div'); x.append(mk('span', '', l), mk('b', '', fmt0(num(w)))); return x; };
+  g.append(b('Jouw portefeuille', r.werkelijk), b('Als alles in de S&P 500', r.sp_waarde));
+  el.append(g);
+});
+dash.draw('vg-perioden', (el) => {
+  el.replaceChildren(); const d = dash.data('rendement'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  // 'Sinds start' gelijk trekken met de berekening hierboven: winst op je inleg, jij en de S&P 500 op dezelfde basis
+  const sv = dash.data('sp_vergelijk'), it = dash.data('inleg_totaal');
+  const T = it.status === 'ok' && it.data.length ? num(it.data[0].totaal) : 0;
+  const S = sv.status === 'ok' && sv.data.length ? sv.data[0] : null;
+  const rows = d.data.map((r) => {
+    if (r.periode !== 'Sinds start' || !S || !T) return r;
+    const jij = rnd(((num(S.werkelijk) - T) / T) * 100), sp = rnd(((num(S.sp_waarde) - T) / T) * 100);
+    return { ...r, jij, sp500: sp, verschil_sp: rnd(jij - sp) };
+  }).filter((r) => r.jij !== null || r.sp500 !== null);
+  if (!rows.length) { el.append(mk('p', 'ap-note', 'Nog te weinig weekstanden.')); return; }
+  const max = Math.max(1, ...rows.flatMap((r) => [Math.abs(num(r.jij)), Math.abs(num(r.sp500))]));
+  const fp = (v) => (v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + pct.format(v) + '%');
+  rows.forEach((r) => {
+    const row = mk('div', 'ap-vrow'); row.dataset.where = 'periode=' + r.periode;
+    const kop = mk('div', 'ap-vrow-h'); kop.append(mk('b', '', r.periode));
+    if (r.verschil_sp !== null) kop.append(mk('span', r.verschil_sp < 0 ? 'neg' : 'pos', (r.verschil_sp >= 0 ? 'beter: ' : 'minder: ') + fp(r.verschil_sp)));
+    row.append(kop);
+    [['Jij', r.jij, '#C8F26B'], ['S&P 500', r.sp500, '#7FA8FF']].forEach(([n, v, c]) => {
+      const bar = mk('div', 'ap-vbar'); const i = mk('i'); const e = mk('em');
+      const w = v === null ? 0 : (Math.abs(num(v)) / max) * 50;
+      e.style.background = num(v) < 0 ? '#FF8A8A' : c; e.style.width = w + '%'; e.style.left = num(v) < 0 ? (50 - w) + '%' : '50%';
+      i.append(e); bar.append(mk('span', '', n), i, mk('b', '', fp(v))); row.append(bar);
+    });
+    el.appendChild(row);
+  });
+});

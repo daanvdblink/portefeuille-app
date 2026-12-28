@@ -104,6 +104,25 @@
   .ap-nchips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
   .ap-nchip { background: var(--ap-card2); border: 1px solid rgba(242,247,244,.1); color: var(--ap-muted); font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 10px; cursor: pointer; }
   .ap-nchip[aria-pressed="true"] { background: var(--ap-lime); color: #10200F; border-color: transparent; }
+  .ap-back { background: none; border: 0; color: var(--ap-lime); font: inherit; font-size: 15px; padding: 4px 0 10px; cursor: pointer; }
+  .ap-menu { padding: 6px 16px; }
+  .ap-mi { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; border-top: 1px solid var(--ap-line); color: var(--ap-fg); font: inherit; text-align: left; padding: 14px 0; cursor: pointer; }
+  .ap-mi:first-child { border-top: 0; }
+  .ap-mi-ic { width: 38px; height: 38px; border-radius: 12px; background: rgba(200,242,107,.12); display: grid; place-items: center; flex-shrink: 0; }
+  .ap-mi-ic svg { width: 20px; height: 20px; stroke: var(--ap-lime); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ap-mi-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ap-mi-t b { font-size: 15px; } .ap-mi-t span { color: var(--ap-muted); font-size: 13px; }
+  .ap-mi-c { color: var(--ap-muted); font-size: 22px; }
+  .ap-vg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .ap-vg span { display: block; color: rgba(242,247,244,.7); font-size: 13px; }
+  .ap-vg b { display: block; font-size: 20px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .ap-vrow { padding: 12px 0; border-top: 1px solid var(--ap-line); }
+  .ap-vrow:first-child { border-top: 0; padding-top: 2px; }
+  .ap-vrow-h { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; }
+  .ap-vbar { display: grid; grid-template-columns: 74px 1fr 64px; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ap-muted); margin-top: 4px; }
+  .ap-vbar i { display: block; height: 8px; border-radius: 4px; background: rgba(242,247,244,.08); position: relative; overflow: hidden; }
+  .ap-vbar i em { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+  .ap-vbar b { text-align: right; color: var(--ap-fg); font-variant-numeric: tabular-nums; }
   .ap-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .ap-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .ap-field.wide { grid-column: 1 / -1; }
@@ -305,10 +324,23 @@
     </section>
 
     <!-- ============ MEER ============ -->
+    <section id="instellingen" class="ap-page" hidden>
+      <p class="ap-kicker">Instellingen</p>
+      <h1>Meer inzicht</h1>
+      <p class="ap-sub">Je toekomst, je resultaat tegenover de S&amp;P 500, je doelen en je logboek.</p>
+    </section>
+    <section id="instellingen-menu" class="ap-page ap-card ap-menu" hidden>
+      <button type="button" class="ap-mi ap-goto" data-tab="toekomst"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><span class="ap-mi-t"><b>Toekomst</b><span>Reken uit wat je vermogen kan worden</span></span><span class="ap-mi-c">›</span></button>
+      <button type="button" class="ap-mi ap-goto" data-tab="vergelijk"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="ap-mi-t"><b>Jij vs de S&amp;P 500</b><span>Doe je het beter dan de index?</span></span><span class="ap-mi-c">›</span></button>
+      <button type="button" class="ap-mi ap-goto" data-tab="doelen"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span><span class="ap-mi-t"><b>Mijlpalen en spaargeld</b><span>Op weg naar € 1 miljoen</span></span><span class="ap-mi-c">›</span></button>
+      <button type="button" class="ap-mi ap-goto" data-tab="logboek"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg></span><span class="ap-mi-t"><b>Logboek</b><span>Wat je hebt geleerd</span></span><span class="ap-mi-c">›</span></button>
+      <button type="button" class="ap-mi ap-goto" data-tab="over"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span class="ap-mi-t"><b>Over de app</b><span>Bijwerken, gegevens en privacy</span></span><span class="ap-mi-c">›</span></button>
+    </section>
     <section id="toekomst" class="ap-page" hidden>
+      <button type="button" class="ap-back ap-goto" data-tab="instellingen">‹ Instellingen</button>
       <p class="ap-kicker">Toekomst</p>
       <h1>Waar groeit het naartoe?</h1>
-      <p class="ap-sub">Reken uit wat je vermogen kan worden, en zie je mijlpalen op weg naar € 1 miljoen.</p>
+      <p class="ap-sub">Reken uit wat je vermogen kan worden met jouw inleg en looptijd.</p>
     </section>
     <section id="toekomst-planner" class="ap-page ap-card" hidden>
       <div class="ap-cardhead"><h2>Jouw uitgangspunten</h2></div>
@@ -322,18 +354,49 @@
         <div class="ap-hero ap-tk-out" data-draw="tk-uit" data-source="live_totaal">—</div>
       </div>
     </section>
-    <section id="toekomst-mijlpalen" class="ap-page ap-card" hidden data-embeddable>
+    <section id="vergelijk" class="ap-page" hidden>
+      <button type="button" class="ap-back ap-goto" data-tab="instellingen">‹ Instellingen</button>
+      <p class="ap-kicker">Vergelijking</p>
+      <h1>Jij vs de S&amp;P 500</h1>
+      <p class="ap-sub">Wat als je al je inleg op dezelfde dagen in de S&amp;P 500 had gestoken?</p>
+    </section>
+    <section id="vergelijk-hero" class="ap-page ap-hero" hidden data-embeddable>
+      <div data-draw="vg-hero" data-source="sp_vergelijk">—</div>
+    </section>
+    <section id="vergelijk-perioden" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Rendement per periode</h2><span class="ap-note">jij · S&amp;P 500</span></div>
+      <div data-draw="vg-perioden" data-source="rendement sp_vergelijk inleg_totaal"></div>
+      <p class="ap-note" style="margin-top:10px">Jouw rendement is gecorrigeerd voor wat je in die periode inlegde. Uit je weekstanden.</p>
+    </section>
+    <section id="doelen" class="ap-page" hidden>
+      <button type="button" class="ap-back ap-goto" data-tab="instellingen">‹ Instellingen</button>
+      <p class="ap-kicker">Doelen</p>
+      <h1>Mijlpalen en spaargeld</h1>
+      <p class="ap-sub">Je mijlpalen op weg naar € 1 miljoen en je spaargeld voor koopkansen.</p>
+    </section>
+    <section id="doelen-mijlpalen" class="ap-page ap-card" hidden data-embeddable>
       <div class="ap-cardhead"><h2>Mijlpalen</h2></div>
       <div data-draw="mp-lijst" data-source="mijlpalen"></div>
     </section>
-    <section id="toekomst-spaargeld" class="ap-page ap-card" hidden>
+    <section id="doelen-spaargeld" class="ap-page ap-card" hidden>
       <div class="ap-row"><div class="ap-row-l"><div class="ap-row-t">Spaargeld</div><div class="ap-row-s">privé, voor koopkansen en het koophuis</div></div><div class="ap-row-r"><div class="ap-row-v" data-draw="spaar" data-source="kansenpot" data-field="bedrag">—</div></div></div>
     </section>
-    <section id="toekomst-lessen" class="ap-page ap-card" hidden>
+    <section id="logboek" class="ap-page" hidden>
+      <button type="button" class="ap-back ap-goto" data-tab="instellingen">‹ Instellingen</button>
+      <p class="ap-kicker">Logboek</p>
+      <h1>Wat ik leerde</h1>
+      <p class="ap-sub">Je goede keuzes en leerpunten, zodat je ze niet vergeet.</p>
+    </section>
+    <section id="logboek-lijst" class="ap-page ap-card" hidden>
       <div class="ap-cardhead"><h2>Logboek: wat ik leerde</h2></div>
       <div data-draw="les-lijst" data-source="lessen"></div>
     </section>
-    <section id="toekomst-info" class="ap-page ap-card" hidden>
+    <section id="over" class="ap-page" hidden>
+      <button type="button" class="ap-back ap-goto" data-tab="instellingen">‹ Instellingen</button>
+      <p class="ap-kicker">Over de app</p>
+      <h1>Gegevens en privacy</h1>
+    </section>
+    <section id="over-info" class="ap-page ap-card" hidden>
       <p class="ap-note">Koersen en nieuws worden elke werkdag rond 23:00 bijgewerkt. Handmatige transacties staan alleen op dit toestel; geef ze door aan Claude om ze in je vaste overzicht te verwerken. Geen financieel advies.</p>
     </section>
 
@@ -345,15 +408,15 @@
       <button type="button" class="ap-tab" data-tab="posities"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Posities</button>
       <button type="button" class="ap-tab" data-tab="transacties"><svg viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Transacties</button>
       <button type="button" class="ap-tab" data-tab="nieuws"><svg viewBox="0 0 24 24"><path d="M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v10a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3"/></svg>Nieuws</button>
-      <button type="button" class="ap-tab" data-tab="toekomst"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Toekomst</button>
+      <button type="button" class="ap-tab" data-tab="instellingen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Instellingen</button>
     </div>
   </nav>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-<script src="runtime.js?v=1798450774"></script>
-<script src="calc.js?v=1798450774"></script>
-<script src="app.js?v=1798450774"></script>
-<script src="extra.js?v=1798450774"></script>
+<script src="runtime.js?v=1798451921"></script>
+<script src="calc.js?v=1798451921"></script>
+<script src="app.js?v=1798451921"></script>
+<script src="extra.js?v=1798451921"></script>
 </body>
 </html>
