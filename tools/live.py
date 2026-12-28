@@ -18,23 +18,111 @@ UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit
 AMS = timezone(timedelta(hours=1))  # tijden in de app worden in Nederlandse tijd getoond
 
 
-def quote(symbol):
-    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(symbol) + "?range=5d&interval=1d"
-    for poging in range(3):
+import http.cookiejar
+
+JAR = http.cookiejar.CookieJar()
+OPEN = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(JAR))
+
+
+def haal(url, json_=True):
+    with OPEN.open(urllib.request.Request(url, headers=UA), timeout=20) as r:
+        data = r.read().decode("utf-8", "replace")
+    return json.loads(data) if json_ else data
+
+
+def tijd_ams(ts):
+    return datetime.fromtimestamp(ts, AMS).strftime("%Y-%m-%dT%H:%M")
+
+
+# ---------- bron 1: Yahoo, alle symbolen in één verzoek (met crumb) ----------
+def yahoo_batch(symbolen):
+    uit = {}
+    try:
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
-                meta = json.load(r)["chart"]["result"][0]["meta"]
-            prijs = meta.get("regularMarketPrice")
-            vorige = meta.get("chartPreviousClose") or meta.get("previousClose")
-            t = meta.get("regularMarketTime")
+            OPEN.open(urllib.request.Request("https://fc.yahoo.com", headers=UA), timeout=15)
+        except Exception:  # noqa: BLE001  (geeft 404 maar zet wel een cookie)
+            pass
+        crumb = haal("https://query2.finance.yahoo.com/v1/test/getcrumb", json_=False).strip()
+        url = "https://query2.finance.yahoo.com/v7/finance/quote?symbols=" + urllib.parse.quote(",".join(symbolen)) + "&crumb=" + urllib.parse.quote(crumb)
+        for q in haal(url)["quoteResponse"]["result"]:
+            prijs, t = q.get("regularMarketPrice"), q.get("regularMarketTime")
             if prijs is None or t is None:
-                return None
-            return {"koers": prijs, "vorige": vorige, "munt": meta.get("currency", ""),
-                    "tijd": datetime.fromtimestamp(t, AMS).strftime("%Y-%m-%dT%H:%M")}
-        except Exception as e:  # noqa: BLE001
-            print("fout", symbol, e, file=sys.stderr)
-            time.sleep(2)
-    return None
+                continue
+            uit[q["symbol"]] = {"koers": prijs, "vorige": q.get("regularMarketPreviousClose"), "munt": q.get("currency", ""), "tijd": tijd_ams(t)}
+    except Exception as e:  # noqa: BLE001
+        print("yahoo:", e, file=sys.stderr)
+    return uit
+
+
+# ---------- bron 2: Stooq (gratis, zonder sleutel) ----------
+def stooq(sym):
+    try:
+        tekst = haal("https://stooq.com/q/d/l/?s=" + urllib.parse.quote(sym) + "&i=d", json_=False)
+        rijen = [r for r in csv.DictReader(io.StringIO(tekst)) if r.get("Close")]
+        if not rijen:
+            return None
+        laatste, vorige = rijen[-1], (rijen[-2] if len(rijen) > 1 else None)
+        return {"koers": float(laatste["Close"]), "vorige": float(vorige["Close"]) if vorige else None, "munt": "", "tijd": laatste["Date"] + "T22:00"}
+    except Exception as e:  # noqa: BLE001
+        print("stooq", sym, e, file=sys.stderr)
+        return None
+
+
+def stooq_symbolen(yahoo):
+    """Kandidaten op Stooq voor een Yahoo-symbool."""
+    vast = {"^GSPC": ["^spx"], "^IXIC": ["^ndq"], "^AEX": ["^aex"], "^GDAXI": ["^dax"], "^STOXX50E": ["^sx5e", "^stx50e"], "EURUSD=X": ["eurusd"]}
+    if yahoo in vast:
+        return vast[yahoo]
+    if "." in yahoo:
+        base, beurs = yahoo.split(".", 1)
+        return [base.lower() + "." + {"AS": "nl", "DE": "de"}.get(beurs, beurs.lower())]
+    return [yahoo.lower() + ".us"]
+
+
+# ---------- bron 3: CoinGecko voor crypto ----------
+CG = {"BTC": "bitcoin", "ETH": "ethereum", "XRP": "ripple", "SOL": "solana"}
+
+
+def coingecko(munten):
+    ids = [CG[m] for m in munten if m in CG]
+    if not ids:
+        return {}
+    try:
+        d = haal("https://api.coingecko.com/api/v3/simple/price?ids=" + ",".join(ids) + "&vs_currencies=eur&include_24hr_change=true&include_last_updated_at=true")
+    except Exception as e:  # noqa: BLE001
+        print("coingecko:", e, file=sys.stderr)
+        return {}
+    uit = {}
+    for m in munten:
+        r = d.get(CG.get(m, ""), {})
+        if "eur" in r:
+            ch = r.get("eur_24h_change") or 0
+            uit[m + "-EUR"] = {"koers": r["eur"], "vorige": r["eur"] / (1 + ch / 100), "munt": "EUR", "tijd": tijd_ams(r.get("last_updated_at") or time.time())}
+    return uit
+
+
+def alle_koersen(symbolen):
+    res = yahoo_batch(symbolen)
+    print(f"yahoo: {len(res)}/{len(symbolen)}")
+    ontbreekt = [s for s in symbolen if s not in res]
+    crypto = [s.split("-")[0] for s in ontbreekt if s.endswith("-EUR")]
+    res.update(coingecko(crypto))
+    eurusd = res.get("EURUSD=X")
+    for s in [s for s in symbolen if s not in res and not s.endswith("-EUR")]:
+        for kand in stooq_symbolen(s):
+            q = stooq(kand)
+            if q:
+                res[s] = q
+                break
+    eurusd = res.get("EURUSD=X")
+    # euro-aandeel niet gevonden? dan de Amerikaanse notering omrekenen naar euro
+    for s in [s for s in symbolen if s not in res and s.endswith(".AS")]:
+        q = stooq(s.split(".")[0].lower() + ".us")
+        if q and eurusd:
+            fx = eurusd["koers"]
+            res[s] = {"koers": q["koers"] / fx, "vorige": (q["vorige"] / fx) if q["vorige"] else None, "munt": "EUR", "tijd": q["tijd"]}
+    print(f"totaal: {len(res)}/{len(symbolen)}; ontbreekt: {[s for s in symbolen if s not in res]}")
+    return res
 
 
 MARKTEN = [
@@ -94,16 +182,18 @@ def csv_tekst(kop, rijen):
 
 def main():
     pub = pubkey()
-    cache = {}
-    get = lambda s: cache.setdefault(s, quote(s))
+    pos = symbolen()
+    syms = sorted(set(pos.values()) | {m[2] for m in MARKTEN})
+    res = alle_koersen(syms)
+    munt_van = lambda sym, q: q["munt"] or ("EUR" if sym.endswith((".AS", ".DE", "-EUR")) else "USD")
     koersen = []
-    for ticker, sym in symbolen().items():
-        q = get(sym)
+    for ticker, sym in pos.items():
+        q = res.get(sym)
         if q:
-            koersen.append([ticker, q["koers"], q["vorige"] or "", q["munt"], q["tijd"]])
+            koersen.append([ticker, q["koers"], q["vorige"] or "", munt_van(sym, q), q["tijd"]])
     markten = []
     for naam, regio, sym in MARKTEN:
-        q = get(sym)
+        q = res.get(sym)
         if q:
             pct = round((q["koers"] / q["vorige"] - 1) * 100, 2) if q["vorige"] else ""
             markten.append([naam, regio, round(q["koers"], 4 if q["koers"] < 10 else 2), pct, q["tijd"][:10]])
@@ -113,7 +203,7 @@ def main():
     json.dump(encrypt(csv_tekst(["ticker", "koers", "vorige_slot", "munt", "tijd"], koersen), pub), open(os.path.join(out, "koersen.enc"), "w"))
     if len(markten) >= 3:
         json.dump(encrypt(csv_tekst(["naam", "regio", "waarde", "verandering_pct", "datum"], markten), pub), open(os.path.join(out, "markten.enc"), "w"))
-    print(f"{len(koersen)} koersen, {len(markten)} markten")
+    print(f"{len(koersen)} koersen, {len(markten)} markten geschreven")
 
 
 if __name__ == "__main__":
