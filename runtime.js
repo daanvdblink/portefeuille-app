@@ -2,7 +2,7 @@
 // Laadt de versleutelde data, ontsleutelt die met de sleutel uit je persoonlijke link,
 // en voert dezelfde berekeningen en tekeningen uit als de Claude-versie.
 (function () {
-  const SETS = ['posities', 'transacties', 'inleg', 'standen', 'nieuws', 'momenten', 'lessen', 'kansenpot', 'rabi', 'maandstanden', 'weekstanden', 'markten', 'koersen', 'volglijst', 'peildatum'];
+  const SETS = ['posities', 'transacties', 'inleg', 'standen', 'nieuws', 'momenten', 'lessen', 'kansenpot', 'rabi', 'maandstanden', 'weekstanden', 'markten', 'koersen', 'volglijst', 'peildatum', 'rabi_log'];
   const calcs = {}, draws = {}, raw = {};
   let cache = {}, status = 'loading';
   let params = {};
@@ -94,6 +94,7 @@
   }
 
   async function laad() {
+    if (window.apPinGate && !(await window.apPinGate())) return;
     const k = readKey();
     const lock = document.getElementById('ap-lock');
     if (!k) { status = 'error'; if (lock) lock.hidden = false; recompute(); return; }

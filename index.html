@@ -144,6 +144,8 @@
   .ap-dgrid b { display: block; font-size: 16px; margin-top: 3px; font-variant-numeric: tabular-nums; }
   .ap-regel { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--ap-card2); font-size: 13.5px; line-height: 1.45; }
   .ap-regel b { color: var(--ap-lime); }
+  .ap-zt { margin-top: 14px; }
+  .ap-story-prev { width: 100%; max-width: 220px; aspect-ratio: 9 / 16; border-radius: 14px; display: block; margin: 0 auto 12px; background: #0B2447; }
   .ap-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .ap-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .ap-field.wide { grid-column: 1 / -1; }
@@ -186,6 +188,13 @@
   .ap-tab { background: none; border: 0; color: var(--ap-muted); font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; cursor: pointer; }
   .ap-tab svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .ap-tab[aria-current="page"] { color: var(--ap-lime); font-weight: 650; }
+  .ap-claude-only { display: none !important; }
+  .ap-pin { position: fixed; inset: 0; z-index: 30; background: #0B1512; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; }
+  .ap-pin-dots { display: flex; gap: 14px; } .ap-pin-dots span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ap-lime); }
+  .ap-pin-dots span.vol { background: var(--ap-lime); }
+  .ap-pin-pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 14px; }
+  .ap-pin-pad button { height: 76px; border-radius: 50%; border: 0; background: var(--ap-card2); color: var(--ap-fg); font: inherit; font-size: 28px; font-weight: 600; cursor: pointer; }
+  .ap-pin-pad button.lg { background: transparent; font-size: 16px; color: var(--ap-muted); }
   .ap-lock { position: fixed; inset: 0; z-index: 20; background: #0B1512; display: flex; align-items: center; justify-content: center; padding: 24px; }
   .ap-lock-in { max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 14px; }
   .ap-note { color: var(--ap-muted); font-size: 12.5px; line-height: 1.45; margin: 0; }
@@ -193,6 +202,18 @@
 </style>
 
 <div class="ap">
+  <div class="ap-pin" id="ap-pin" hidden>
+    <p class="ap-kicker">Portefeuille</p>
+    <h2 id="ap-pin-titel" style="margin:0">Voer je toegangscode in</h2>
+    <div class="ap-pin-dots" id="ap-pin-dots"></div>
+    <p class="ap-msg neg" id="ap-pin-fout" hidden></p>
+    <div class="ap-pin-pad">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" class="lg" data-k="annuleer">Annuleer</button><button type="button" data-k="0">0</button><button type="button" class="lg" data-k="x">⌫</button>
+    </div>
+  </div>
   <div class="ap-lock" id="ap-lock" hidden>
     <div class="ap-lock-in">
       <p class="ap-kicker">Portefeuille</p>
@@ -242,6 +263,11 @@
       <div class="ap-tile"><div class="ap-tile-l"><svg viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4z"/><path d="M4 7V5a1 1 0 0 1 1-1h11M16 13h2"/></svg>Vrije ruimte</div><div class="ap-tile-v" data-draw="t-cash" data-source="live_totaal" data-field="cash" data-row="0">—</div><div class="ap-tile-s">niet belegd</div></div>
     </section>
 
+    <section id="overzicht-story" class="ap-page ap-card">
+      <div class="ap-cardhead"><h2>Deel je dagresultaat</h2><span class="ap-note">Instagram-story, zonder aandeelnamen</span></div>
+      <div data-draw="story" data-source="live_totaal standen"></div>
+    </section>
+
     <section id="overzicht-signalen" class="ap-page ap-card">
       <div class="ap-cardhead"><h2>Signalen</h2><span class="ap-note">jouw eigen spelregels</span></div>
       <div data-draw="sig-inleg" data-source="inleg_maand"></div>
@@ -284,6 +310,10 @@
       <div class="ap-cardhead"><h2>Jij vs Rabi</h2><span class="ap-note" data-draw="rabi-datum" data-source="rabi">—</span></div>
       <p class="ap-note" style="margin:-4px 0 10px">Weging binnen je losse aandelen, naast die van Rabi. Je S&amp;P 500 en crypto tellen hier niet mee.</p>
       <div data-draw="rabi-lijst" data-source="rabi_vergelijk"></div>
+    </section>
+    <section id="posities-rabilog" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Transacties van Rabi</h2></div>
+      <div data-draw="rabi-log" data-source="rabi_log"></div>
     </section>
     <section id="posities-kansen" class="ap-page ap-card" hidden>
       <div class="ap-cardhead"><h2>Kansen bij Rabi's aankoopprijs</h2></div>
@@ -389,6 +419,7 @@
       <button type="button" class="ap-mi ap-goto" data-tab="vergelijk"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="ap-mi-t"><b>Jij vs de S&amp;P 500</b><span>Doe je het beter dan de index?</span></span><span class="ap-mi-c">›</span></button>
       <button type="button" class="ap-mi ap-goto" data-tab="doelen"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span><span class="ap-mi-t"><b>Mijlpalen en spaargeld</b><span>Op weg naar € 1 miljoen</span></span><span class="ap-mi-c">›</span></button>
       <button type="button" class="ap-mi ap-goto" data-tab="logboek"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg></span><span class="ap-mi-t"><b>Logboek</b><span>Wat je hebt geleerd</span></span><span class="ap-mi-c">›</span></button>
+      <button type="button" class="ap-mi ap-goto" data-tab="beveiliging"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="ap-mi-t"><b>Beveiliging</b><span>Toegangscode en vergrendelen</span></span><span class="ap-mi-c">›</span></button>
       <button type="button" class="ap-mi ap-goto" data-tab="over"><span class="ap-mi-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span class="ap-mi-t"><b>Over de app</b><span>Bijwerken, gegevens en privacy</span></span><span class="ap-mi-c">›</span></button>
     </section>
     <section id="toekomst" class="ap-page" hidden>
@@ -418,6 +449,11 @@
     <section id="vergelijk-hero" class="ap-page ap-hero" hidden data-embeddable>
       <div data-draw="vg-hero" data-source="sp_vergelijk">—</div>
     </section>
+    <section id="vergelijk-index" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Groei van € 100</h2><span class="ap-note">jij · S&amp;P 500</span></div>
+      <div class="ap-chart" data-draw="vg-index" data-source="weekstanden standen live_totaal"></div>
+      <p class="ap-note" style="margin-top:8px">Beide lijnen beginnen op 100. Jouw lijn is gecorrigeerd voor inleg, dus je ziet alleen rendement.</p>
+    </section>
     <section id="vergelijk-perioden" class="ap-page ap-card" hidden>
       <div class="ap-cardhead"><h2>Rendement per periode</h2><span class="ap-note">jij · S&amp;P 500</span></div>
       <div data-draw="vg-perioden" data-source="rendement sp_vergelijk inleg_totaal"></div>
@@ -437,6 +473,11 @@
       <div class="ap-cardhead"><h2>Box 3: wat je gaat betalen</h2><span class="ap-note">rekenvoorbeeld</span></div>
       <div data-draw="box3" data-source="peildatum live_totaal kansenpot"></div>
     </section>
+    <section id="doelen-zorg" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Zorgtoeslag 2027</h2><span class="ap-note">benadering</span></div>
+      <label class="ap-field"><span>Verwacht toetsingsinkomen 2027 (€ per jaar)</span><input class="ap-in" id="zt-inkomen" type="number" inputmode="numeric" min="0" step="500" placeholder="bijv. 35000"></label>
+      <div class="ap-zt" data-draw="zt" data-source="live_totaal kansenpot">—</div>
+    </section>
     <section id="doelen-spaargeld" class="ap-page ap-card" hidden>
       <div class="ap-row"><div class="ap-row-l"><div class="ap-row-t">Spaargeld</div><div class="ap-row-s">privé, voor koopkansen en het koophuis</div></div><div class="ap-row-r"><div class="ap-row-v" data-draw="spaar" data-source="kansenpot" data-field="bedrag">—</div></div></div>
     </section>
@@ -449,6 +490,17 @@
     <section id="logboek-lijst" class="ap-page ap-card" hidden>
       <div class="ap-cardhead"><h2>Logboek: wat ik leerde</h2></div>
       <div data-draw="les-lijst" data-source="lessen"></div>
+    </section>
+    <section id="beveiliging" class="ap-page" hidden>
+      <button type="button" class="ap-back ap-goto" data-tab="instellingen">‹ Instellingen</button>
+      <p class="ap-kicker">Beveiliging</p>
+      <h1>Toegang tot je app</h1>
+    </section>
+    <section id="beveiliging-info" class="ap-page ap-card ap-claude-only" hidden>
+      <p class="ap-note">In de Claude-versie is je Claude-login je beveiliging. Een toegangscode stel je in in je losse app op je telefoon.</p>
+    </section>
+    <section id="beveiliging-ctrl" class="ap-page ap-card" hidden>
+      <div id="ap-sec"></div>
     </section>
     <section id="over" class="ap-page" hidden>
       <button type="button" class="ap-back ap-goto" data-tab="instellingen">‹ Instellingen</button>
@@ -477,9 +529,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-<script src="runtime.js?v=1798453438"></script>
-<script src="calc.js?v=1798453438"></script>
-<script src="app.js?v=1798453438"></script>
-<script src="extra.js?v=1798453438"></script>
+<script src="runtime.js?v=1798454282"></script>
+<script src="calc.js?v=1798454282"></script>
+<script src="app.js?v=1798454282"></script>
+<script src="extra.js?v=1798454282"></script>
 </body>
 </html>

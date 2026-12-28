@@ -136,8 +136,8 @@ dash.calc('tx_alle', {
 });
 
 // ===== Navigatie =====
-const TABS = ['overzicht', 'posities', 'transacties', 'nieuws', 'instellingen', 'toekomst', 'vergelijk', 'doelen', 'logboek', 'over', 'detail'];
-const OUDER = { detail: 'posities', toekomst: 'instellingen', vergelijk: 'instellingen', doelen: 'instellingen', logboek: 'instellingen', over: 'instellingen' };
+const TABS = ['overzicht', 'posities', 'transacties', 'nieuws', 'instellingen', 'toekomst', 'vergelijk', 'doelen', 'logboek', 'over', 'detail', 'beveiliging'];
+const OUDER = { beveiliging: 'instellingen', detail: 'posities', toekomst: 'instellingen', vergelijk: 'instellingen', doelen: 'instellingen', logboek: 'instellingen', over: 'instellingen' };
 function toonTab(tab) {
   if (!TABS.includes(tab)) tab = 'overzicht';
   document.querySelectorAll('.ap-page').forEach((s) => { s.hidden = !(s.id === tab || s.id.startsWith(tab + '-')); });
@@ -928,4 +928,135 @@ dash.draw('detail-nieuws', (el) => {
   const l = r.filter((n) => n.ticker === t);
   if (!l.length) { el.append(mk('p', 'ap-note', 'Nog geen nieuws over dit aandeel.')); return; }
   l.slice(0, 10).forEach((n) => el.appendChild(nieuwsItem(n)));
+});
+
+// ===== Instagram-story: dagresultaat zonder aandeelnamen =====
+dash.draw('story', {
+  mount: (el) => {
+    const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1920; cv.className = 'ap-story-prev';
+    const knop = mk('button', 'ap-btn', 'Deel of bewaar story'); knop.type = 'button'; knop.style.width = '100%'; knop.style.justifyContent = 'center';
+    const msg = mk('p', 'ap-note', ''); msg.style.marginTop = '8px';
+    el.replaceChildren(cv, knop, msg);
+    const teken = () => {
+      const t = tot(); const s = dash.data('standen'); const g = cv.getContext('2d'); const W = 1080, H = 1920;
+      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0B2447'); bg.addColorStop(1, '#0F3B73'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      if (!t) return;
+      const F = (w, px) => w + ' ' + px + 'px -apple-system, "SF Pro Display", "Segoe UI", Roboto, Arial, sans-serif';
+      const pos = t.dag >= 0, kl = pos ? '#3DDC97' : '#FF6B6B';
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(600, 44); g.fillText('MIJN PORTEFEUILLE', 90, 400);
+      g.fillStyle = '#fff'; g.font = F(700, 64); g.fillText('Dagresultaat', 90, 490);
+      g.fillStyle = kl; g.font = F(800, 150); g.fillText((pos ? '+ ' : '− ') + fmt2(Math.abs(t.dag)), 90, 670);
+      g.font = F(700, 70); g.fillText((pos ? '▲ +' : '▼ ') + pct.format(t.dag_pct) + '%', 90, 770);
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(500, 46); g.fillText('Totale waarde', 90, 900);
+      g.fillStyle = '#fff'; g.font = F(700, 96); g.fillText(fmt0(t.waarde), 90, 1000);
+      // grafiek
+      const pts = s.status === 'ok' ? window.apReeks(s.data, t) : [];
+      if (pts.length > 1) {
+        const x0 = 90, x1 = W - 90, y0 = 1120, y1 = 1500;
+        const lo = Math.min(...pts.map((p) => p.waarde)) * 0.97, hi = Math.max(...pts.map((p) => p.waarde)) * 1.02;
+        const X = (i) => x0 + ((x1 - x0) * i) / (pts.length - 1), Y = (v) => y1 - ((v - lo) / (hi - lo)) * (y1 - y0);
+        const fill = g.createLinearGradient(0, y0, 0, y1); fill.addColorStop(0, 'rgba(0,166,224,.45)'); fill.addColorStop(1, 'rgba(0,166,224,0)');
+        g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(i), Y(p.waarde)) : g.moveTo(X(i), Y(p.waarde)))); g.lineTo(x1, y1); g.lineTo(x0, y1); g.closePath(); g.fillStyle = fill; g.fill();
+        g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(i), Y(p.waarde)) : g.moveTo(X(i), Y(p.waarde)))); g.strokeStyle = '#00A6E0'; g.lineWidth = 8; g.lineJoin = 'round'; g.stroke();
+        g.beginPath(); g.arc(x1, Y(pts[pts.length - 1].waarde), 14, 0, 7); g.fillStyle = '#fff'; g.fill();
+      }
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.font = F(600, 40); g.textAlign = 'center';
+      g.fillText('Volg voor meer beleggingstips @daanvdblink', W / 2, H - 290); g.textAlign = 'left';
+    };
+    knop.addEventListener('click', () => {
+      teken();
+      cv.toBlob(async (blob) => {
+        if (!blob) { msg.textContent = 'Maken lukte niet.'; return; }
+        const file = new File([blob], 'dagresultaat.png', { type: 'image/png' });
+        try {
+          if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); msg.textContent = ''; return; }
+        } catch (e) { if (e && e.name === 'AbortError') return; }
+        const url = URL.createObjectURL(blob); const lnk = document.createElement('a'); lnk.href = url; lnk.download = 'dagresultaat.png'; document.body.appendChild(lnk); lnk.click(); lnk.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000); msg.textContent = 'Opgeslagen als afbeelding. Houd hem op je telefoon ingedrukt om te bewaren als dat niet vanzelf gaat.';
+      }, 'image/png');
+    });
+    teken(); return { teken };
+  },
+  update: (el, made) => { if (made && made.teken) made.teken(); },
+});
+
+// ===== Groei van € 100: jij tegenover de S&P 500 =====
+dash.draw('vg-index', (el) => {
+  el.replaceChildren(); const w = dash.data('weekstanden'), s = dash.data('standen');
+  if (w.status !== 'ok' || s.status !== 'ok' || w.data.length < 2) { el.textContent = '—'; return; }
+  const st = window.apReeks(s.data, tot());
+  const opDatum = (d) => [...st].reverse().find((p) => p.datum <= d) || st[0];
+  let jij = 100; const rows = [];
+  w.data.forEach((r, i) => {
+    if (i > 0) {
+      const a = opDatum(w.data[i - 1].datum), b = opDatum(r.datum);
+      const flow = b.inleg - a.inleg, basis = a.waarde + 0.5 * flow;
+      if (basis) jij *= 1 + (b.waarde - a.waarde - flow) / basis;
+    }
+    rows.push({ datum: r.datum, jij, sp: (num(r.sp500) / num(w.data[0].sp500)) * 100 });
+  });
+  const W = Math.max(240, el.clientWidth), H = 170, m = { t: 12, r: 44, b: 22, l: 6 };
+  const parse = (d) => new Date(d + 'T00:00:00Z');
+  const x = d3.scaleTime().domain(d3.extent(rows, (d) => parse(d.datum))).range([m.l, W - m.r]);
+  const lo = d3.min(rows, (d) => Math.min(d.jij, d.sp)), hi = d3.max(rows, (d) => Math.max(d.jij, d.sp));
+  const y = d3.scaleLinear().domain([Math.min(98, lo - 1), hi + 1]).range([H - m.b, m.t]);
+  const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Groei van 100 euro, jij tegenover de S&P 500');
+  svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(100)).attr('y2', y(100)).attr('stroke', 'rgba(242,247,244,.2)').attr('stroke-dasharray', '3 4');
+  [['sp', '#7FA8FF', 'S&P'], ['jij', '#C8F26B', 'Jij']].forEach(([k, c, n]) => {
+    svg.append('path').datum(rows).attr('fill', 'none').attr('stroke', c).attr('stroke-width', 2.4).attr('d', d3.line().x((d) => x(parse(d.datum))).y((d) => y(d[k])).curve(d3.curveMonotoneX));
+    const L = rows[rows.length - 1];
+    svg.append('text').attr('x', W - m.r + 6).attr('y', y(L[k]) + 4).attr('fill', c).attr('font-size', 12).attr('font-weight', 700).text(Math.round(L[k]));
+  });
+  svg.append('g').selectAll('text').data(rows).join('text').attr('x', (d) => x(parse(d.datum))).attr('y', H - 4).attr('text-anchor', 'middle').attr('fill', 'rgba(242,247,244,.55)').attr('font-size', 11).text((d) => datumKort(d.datum));
+  const tip = mk('div', 'ap-tip'); tip.hidden = true; el.appendChild(tip);
+  svg.append('rect').attr('width', W).attr('height', H).attr('fill', 'transparent')
+    .on('pointermove', (ev) => { const [mx] = d3.pointer(ev); const i = d3.leastIndex(rows, (d) => Math.abs(x(parse(d.datum)) - mx)); const d = rows[i];
+      tip.hidden = false; tip.style.left = Math.min(Math.max(x(parse(d.datum)), 70), W - 70) + 'px'; tip.style.top = y(Math.max(d.jij, d.sp)) + 'px';
+      tip.textContent = datumKort(d.datum) + ' · jij ' + pct.format(d.jij) + ' · S&P ' + pct.format(d.sp); })
+    .on('pointerleave', () => { tip.hidden = true; });
+});
+
+// ===== Transacties van Rabi =====
+dash.draw('rabi-log', (el) => {
+  el.replaceChildren(); const d = dash.data('rabi_log'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  if (!d.data.length) { el.append(mk('p', 'ap-note', 'Nog geen transacties van Rabi vastgelegd. Stuur een screenshot van zijn melding in je chat met Claude, dan komt hij hier te staan en worden zijn wegingen bijgewerkt.')); return; }
+  [...d.data].sort((x, y) => String(y.datum).localeCompare(String(x.datum))).slice(0, 20).forEach((t) => {
+    const row = mk('div', 'ap-row'); const l = mk('div', 'ap-row-l');
+    const kop = mk('div', 'ap-row-t', t.naam || t.ticker); kop.append(mk('span', 'ap-tag ' + (t.soort === 'verkoop' ? 'verkoop' : 'koop'), t.soort === 'verkoop' ? 'Verkoop' : 'Koop'));
+    l.append(kop, mk('div', 'ap-row-s', [datumNL(t.datum), t.toelichting].filter(Boolean).join(' · ')));
+    row.append(l, mk('div', 'ap-row-s', [t.aantal ? nr.format(num(t.aantal)) + ' st.' : '', t.koers ? (t.munt === 'USD' ? '$\u00a0' : '€\u00a0') + pct.format(num(t.koers)) : ''].filter(Boolean).join(' · ')));
+    el.appendChild(row);
+  });
+});
+
+// ===== Zorgtoeslag 2027 (benadering) =====
+const ztInkomen = () => { const i = document.getElementById('zt-inkomen'); return i && i.value !== '' ? +i.value : null; };
+(() => {
+  const i = document.getElementById('zt-inkomen'); if (!i) return;
+  try { const v = localStorage.getItem('ap_zt_inkomen'); if (v) i.value = v; } catch (e) {}
+  i.addEventListener('input', () => { try { localStorage.setItem('ap_zt_inkomen', i.value); } catch (e) {} });
+})();
+dash.draw('zt', {
+  mount: (el) => {
+    const render = () => {
+      el.replaceChildren(); const t = tot(); const kp = dash.data('kansenpot');
+      const spaar = kp.status === 'ok' && kp.data.length ? num(kp.data[kp.data.length - 1].bedrag) : 0;
+      const vm = t ? t.waarde + spaar : null; const ink = ztInkomen();
+      if (ink === null) { el.append(mk('p', 'ap-note', 'Vul je verwachte inkomen in: je winst uit de eenmanszaak plus je salaris, plus ongeveer € 700 inkomen uit box 3.')); return; }
+      const MAX = 140, ONDER = ZT.maxTot2027, BOVEN = ZT.inkomen2027;
+      let bedrag = ink <= ONDER ? MAX : ink >= BOVEN ? 0 : (MAX * (BOVEN - ink)) / (BOVEN - ONDER);
+      const teVeelVermogen = vm !== null && vm > ZT.vermogen2027; if (teVeelVermogen) bedrag = 0;
+      const big = mk('div', 'ap-big', bedrag > 0 ? '± ' + fmt0(bedrag) + ' per maand' : 'Geen zorgtoeslag'); big.style.fontSize = '30px'; big.style.margin = '4px 0';
+      el.append(big, mk('div', 'ap-note', bedrag > 0 ? '± ' + fmt0(bedrag * 12) + ' per jaar' : ''));
+      const uitleg = mk('div', 'ap-regel');
+      if (teVeelVermogen) uitleg.append('Je vermogen (' + fmt0(vm) + ') zit boven de grens van ' + fmt0(ZT.vermogen2027) + '.');
+      else if (ink >= BOVEN) uitleg.append('Je inkomen zit boven de grens van ' + fmt0(BOVEN) + '. Daaronder krijg je weer toeslag; er is geen harde drempel, het loopt geleidelijk af.');
+      else if (ink <= ONDER) uitleg.append('Je krijgt het maximum. Pas boven ' + fmt0(ONDER) + ' wordt het geleidelijk minder.');
+      else uitleg.append('Elke € 1.000 meer inkomen kost je ongeveer ' + fmt0((MAX * 12 * 1000) / (BOVEN - ONDER)) + ' per jaar aan toeslag. Bij ' + fmt0(BOVEN) + ' is het € 0.');
+      el.append(uitleg, mk('p', 'ap-note', 'Benadering voor een alleenstaande zonder toeslagpartner, met de grenzen van 2027. De Belastingdienst rekent het precies uit. Geen belastingadvies.'));
+    };
+    const i = document.getElementById('zt-inkomen'); if (i) i.addEventListener('input', render);
+    render(); return { render };
+  },
+  update: (el, made) => { if (made && made.render) made.render(); },
 });
