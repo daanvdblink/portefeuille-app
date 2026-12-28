@@ -123,6 +123,20 @@
   .ap-vbar i { display: block; height: 8px; border-radius: 4px; background: rgba(242,247,244,.08); position: relative; overflow: hidden; }
   .ap-vbar i em { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
   .ap-vbar b { text-align: right; color: var(--ap-fg); font-variant-numeric: tabular-nums; }
+  .ap-sig { padding: 12px 0; border-top: 1px solid var(--ap-line); }
+  .ap-sig:first-child { border-top: 0; padding-top: 2px; }
+  .ap-sig-h { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+  .ap-sig-h b { font-variant-numeric: tabular-nums; }
+  .ap-meter { position: relative; height: 10px; border-radius: 5px; background: rgba(242,247,244,.08); margin: 10px 0 18px; }
+  .ap-meter > i { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 5px; background: #FF8A8A; }
+  .ap-meter > s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: rgba(242,247,244,.45); }
+  .ap-meter > s span { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--ap-muted); text-decoration: none; white-space: nowrap; }
+  .ap-rabi { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 12px 0; border-top: 1px solid var(--ap-line); font-size: 14px; }
+  .ap-rabi:first-child { border-top: 0; padding-top: 2px; }
+  .ap-rabi-bars { grid-column: 1 / -1; display: grid; grid-template-columns: 44px 1fr 52px; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--ap-muted); }
+  .ap-rabi-bars i { display: block; height: 7px; border-radius: 4px; background: rgba(242,247,244,.08); overflow: hidden; }
+  .ap-rabi-bars i em { display: block; height: 100%; border-radius: 4px; }
+  .ap-rabi-bars b { text-align: right; color: var(--ap-fg); font-variant-numeric: tabular-nums; }
   .ap-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .ap-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .ap-field.wide { grid-column: 1 / -1; }
@@ -212,13 +226,19 @@
         </div>
       </div>
       <div class="ap-chart" id="waarde-grafiek" data-draw="h-grafiek" data-source="standen live_totaal periode"></div>
-      <div class="ap-foot"><span>Waarde per meetmoment, inleg gestippeld</span><span>Koersen van <span data-draw="h-datum" data-source="live_totaal" data-field="datum" data-row="0">—</span></span></div>
+      <div class="ap-foot"><span>Waarde per meetmoment, inleg gestippeld</span><span>Bijgewerkt <span data-draw="h-datum" data-source="live_totaal" data-field="datum" data-row="0">—</span></span></div>
     </section>
 
     <section id="overzicht-tegels" class="ap-page ap-tiles">
       <div class="ap-tile"><div class="ap-tile-l"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/></svg>Belegd vermogen</div><div class="ap-tile-v" data-draw="t-belegd" data-source="live_totaal" data-field="belegd" data-row="0">—</div><div class="ap-tile-s">zonder cash</div></div>
       <div class="ap-tile"><div class="ap-tile-l"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Winst / verlies</div><div class="ap-tile-v" data-draw="t-winst" data-source="live_totaal" data-field="winst" data-row="0">—</div><div class="ap-tile-s">t.o.v. inleg <span data-draw="t-inleg" data-source="live_totaal" data-field="inleg" data-row="0">—</span></div></div>
       <div class="ap-tile"><div class="ap-tile-l"><svg viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4z"/><path d="M4 7V5a1 1 0 0 1 1-1h11M16 13h2"/></svg>Vrije ruimte</div><div class="ap-tile-v" data-draw="t-cash" data-source="live_totaal" data-field="cash" data-row="0">—</div><div class="ap-tile-s">niet belegd</div></div>
+    </section>
+
+    <section id="overzicht-signalen" class="ap-page ap-card">
+      <div class="ap-cardhead"><h2>Signalen</h2><span class="ap-note">jouw eigen spelregels</span></div>
+      <div data-draw="sig-crash" data-source="crash"></div>
+      <div data-draw="sig-crypto" data-source="crypto_be"></div>
     </section>
 
     <section id="overzicht-verdeling" class="ap-page ap-card" data-embeddable>
@@ -252,6 +272,16 @@
     <section id="posities-lijst" class="ap-page ap-card" hidden>
       <div data-draw="pos-lijst" data-source="live"></div>
     </section>
+    <section id="posities-rabi" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Jij vs Rabi</h2><span class="ap-note" data-draw="rabi-datum" data-source="rabi">—</span></div>
+      <p class="ap-note" style="margin:-4px 0 10px">Weging binnen je losse aandelen, naast die van Rabi. Je S&amp;P 500 en crypto tellen hier niet mee.</p>
+      <div data-draw="rabi-lijst" data-source="rabi_vergelijk"></div>
+    </section>
+    <section id="posities-kansen" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Kansen bij Rabi's aankoopprijs</h2></div>
+      <p class="ap-note" style="margin:-4px 0 10px">Hoe ver de koers nog boven Rabi's gemiddelde aankoopkoers (GAK) staat. Jouw regel: bijkopen rond zijn GAK.</p>
+      <div data-draw="kansen-gak" data-source="kansen_gak"></div>
+    </section>
     <section id="posities-cash" class="ap-page ap-card" hidden>
       <div class="ap-row"><div class="ap-row-l"><div class="ap-row-t">Cash</div><div class="ap-row-s">vrije ruimte bij je broker</div></div><div class="ap-row-r"><div class="ap-row-v" data-draw="pos-cash" data-source="live_totaal" data-field="cash" data-row="0">—</div></div></div>
     </section>
@@ -278,10 +308,10 @@
         <label class="ap-field"><span>Valuta</span>
           <select class="ap-in" name="valuta"><option value="USD">Dollar ($)</option><option value="EUR">Euro (€)</option></select>
         </label>
-        <label class="ap-field"><span>Koers EUR/USD</span><input class="ap-in" name="fx" type="number" inputmode="decimal" step="any" min="0" value="1.07"></label>
+        <label class="ap-field"><span>Koers EUR/USD</span><input class="ap-in" name="fx" type="number" inputmode="decimal" step="any" min="0" placeholder="actuele koers"></label>
         <label class="ap-field"><span>Kosten (€)</span><input class="ap-in" name="kosten" type="number" inputmode="decimal" step="any" min="0" value="3"></label>
         <label class="ap-field"><span>Datum</span><input class="ap-in" name="datum" type="date" min="2026-01-01" max="2035-12-31" required></label>
-        <div class="ap-preview" data-draw="tx-preview">—</div>
+        <div class="ap-preview" data-draw="tx-preview" data-source="markten posities">—</div>
         <button class="ap-btn" type="submit" style="grid-column:1/-1;justify-content:center">Opslaan</button>
         <p class="ap-msg pos" id="tx-ok" hidden>Opgeslagen. Je portefeuille is bijgewerkt.</p>
         <p class="ap-msg neg" id="tx-fout" hidden>Dat is niet opgeslagen. Controleer de velden en probeer het opnieuw.</p>
@@ -396,6 +426,10 @@
       <p class="ap-kicker">Over de app</p>
       <h1>Gegevens en privacy</h1>
     </section>
+    <section id="over-status" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Laatst bijgewerkt</h2></div>
+      <div data-draw="over-status" data-source="posities nieuws standen markten"></div>
+    </section>
     <section id="over-info" class="ap-page ap-card" hidden>
       <p class="ap-note">Koersen en nieuws worden elke werkdag rond 23:00 bijgewerkt. Handmatige transacties staan alleen op dit toestel; geef ze door aan Claude om ze in je vaste overzicht te verwerken. Geen financieel advies.</p>
     </section>
@@ -414,9 +448,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-<script src="runtime.js?v=1798451921"></script>
-<script src="calc.js?v=1798451921"></script>
-<script src="app.js?v=1798451921"></script>
-<script src="extra.js?v=1798451921"></script>
+<script src="runtime.js?v=1798452833"></script>
+<script src="calc.js?v=1798452833"></script>
+<script src="app.js?v=1798452833"></script>
+<script src="extra.js?v=1798452833"></script>
 </body>
 </html>
