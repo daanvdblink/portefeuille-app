@@ -930,56 +930,6 @@ dash.draw('detail-nieuws', (el) => {
   l.slice(0, 10).forEach((n) => el.appendChild(nieuwsItem(n)));
 });
 
-// ===== Instagram-story: dagresultaat zonder aandeelnamen =====
-dash.draw('story', {
-  mount: (el) => {
-    const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1920; cv.className = 'ap-story-prev';
-    const knop = mk('button', 'ap-btn', 'Deel of bewaar story'); knop.type = 'button'; knop.style.width = '100%'; knop.style.justifyContent = 'center';
-    const msg = mk('p', 'ap-note', ''); msg.style.marginTop = '8px';
-    el.replaceChildren(cv, knop, msg);
-    const teken = () => {
-      const t = tot(); const s = dash.data('standen'); const g = cv.getContext('2d'); const W = 1080, H = 1920;
-      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0B2447'); bg.addColorStop(1, '#0F3B73'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-      if (!t) return;
-      const F = (w, px) => w + ' ' + px + 'px -apple-system, "SF Pro Display", "Segoe UI", Roboto, Arial, sans-serif';
-      const pos = t.dag >= 0, kl = pos ? '#3DDC97' : '#FF6B6B';
-      g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(600, 44); g.fillText('MIJN PORTEFEUILLE', 90, 400);
-      g.fillStyle = '#fff'; g.font = F(700, 64); g.fillText('Dagresultaat', 90, 490);
-      g.fillStyle = kl; g.font = F(800, 150); g.fillText((pos ? '+ ' : '− ') + fmt2(Math.abs(t.dag)), 90, 670);
-      g.font = F(700, 70); g.fillText((pos ? '▲ +' : '▼ ') + pct.format(t.dag_pct) + '%', 90, 770);
-      g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(500, 46); g.fillText('Totale waarde', 90, 900);
-      g.fillStyle = '#fff'; g.font = F(700, 96); g.fillText(fmt0(t.waarde), 90, 1000);
-      // grafiek
-      const pts = s.status === 'ok' ? window.apReeks(s.data, t) : [];
-      if (pts.length > 1) {
-        const x0 = 90, x1 = W - 90, y0 = 1120, y1 = 1500;
-        const lo = Math.min(...pts.map((p) => p.waarde)) * 0.97, hi = Math.max(...pts.map((p) => p.waarde)) * 1.02;
-        const X = (i) => x0 + ((x1 - x0) * i) / (pts.length - 1), Y = (v) => y1 - ((v - lo) / (hi - lo)) * (y1 - y0);
-        const fill = g.createLinearGradient(0, y0, 0, y1); fill.addColorStop(0, 'rgba(0,166,224,.45)'); fill.addColorStop(1, 'rgba(0,166,224,0)');
-        g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(i), Y(p.waarde)) : g.moveTo(X(i), Y(p.waarde)))); g.lineTo(x1, y1); g.lineTo(x0, y1); g.closePath(); g.fillStyle = fill; g.fill();
-        g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(i), Y(p.waarde)) : g.moveTo(X(i), Y(p.waarde)))); g.strokeStyle = '#00A6E0'; g.lineWidth = 8; g.lineJoin = 'round'; g.stroke();
-        g.beginPath(); g.arc(x1, Y(pts[pts.length - 1].waarde), 14, 0, 7); g.fillStyle = '#fff'; g.fill();
-      }
-      g.fillStyle = 'rgba(255,255,255,.85)'; g.font = F(600, 40); g.textAlign = 'center';
-      g.fillText('Volg voor meer beleggingstips @daanvdblink', W / 2, H - 290); g.textAlign = 'left';
-    };
-    knop.addEventListener('click', () => {
-      teken();
-      cv.toBlob(async (blob) => {
-        if (!blob) { msg.textContent = 'Maken lukte niet.'; return; }
-        const file = new File([blob], 'dagresultaat.png', { type: 'image/png' });
-        try {
-          if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); msg.textContent = ''; return; }
-        } catch (e) { if (e && e.name === 'AbortError') return; }
-        const url = URL.createObjectURL(blob); const lnk = document.createElement('a'); lnk.href = url; lnk.download = 'dagresultaat.png'; document.body.appendChild(lnk); lnk.click(); lnk.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000); msg.textContent = 'Opgeslagen als afbeelding. Houd hem op je telefoon ingedrukt om te bewaren als dat niet vanzelf gaat.';
-      }, 'image/png');
-    });
-    teken(); return { teken };
-  },
-  update: (el, made) => { if (made && made.teken) made.teken(); },
-});
-
 // ===== Groei van € 100: jij tegenover de S&P 500 =====
 dash.draw('vg-index', (el) => {
   el.replaceChildren(); const w = dash.data('weekstanden'), s = dash.data('standen');
