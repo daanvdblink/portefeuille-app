@@ -1,0 +1,32 @@
+name: Koersen ophalen
+on:
+  schedule:
+    - cron: "*/15 7-21 * * 1-5"   # werkdagen, elk kwartier tijdens de beurs (UTC)
+    - cron: "7 */3 * * *"          # daarbuiten elke 3 uur (crypto)
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: koersen
+  cancel-in-progress: false
+jobs:
+  koersen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+      - run: python3 tools/live.py
+        env:
+          PORTEFEUILLE_KEY: ${{ secrets.PORTEFEUILLE_KEY }}
+      - name: Opslaan
+        run: |
+          git config user.name "koersen-bot"
+          git config user.email "koersen-bot@users.noreply.github.com"
+          git add data/koersen.enc data/markten.enc
+          git diff --cached --quiet && exit 0
+          git commit -m "Koersen $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

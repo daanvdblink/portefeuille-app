@@ -2,7 +2,7 @@
 // Laadt de versleutelde data, ontsleutelt die met de sleutel uit je persoonlijke link,
 // en voert dezelfde berekeningen en tekeningen uit als de Claude-versie.
 (function () {
-  const SETS = ['posities', 'transacties', 'inleg', 'standen', 'nieuws', 'momenten', 'lessen', 'kansenpot', 'rabi', 'maandstanden', 'weekstanden', 'markten'];
+  const SETS = ['posities', 'transacties', 'inleg', 'standen', 'nieuws', 'momenten', 'lessen', 'kansenpot', 'rabi', 'maandstanden', 'weekstanden', 'markten', 'koersen'];
   const calcs = {}, draws = {}, raw = {};
   let cache = {}, status = 'loading';
   let params = {};
@@ -105,6 +105,7 @@
         if (!r.ok) { raw[s] = []; return; }
         raw[s] = parseCSV(await decrypt(priv, await r.json()));
       }));
+      pasLiveToe();
       status = 'ok';
       if (lock) lock.hidden = true;
     } catch (e) {
@@ -112,6 +113,31 @@
       if (lock) lock.hidden = false;
     }
     recompute();
+  }
+  // Actuele koersen (elk kwartier opgehaald) over de posities heen leggen
+  function pasLiveToe() {
+    const k = raw.koersen || [];
+    const tijdEl = document.querySelectorAll('.ap-live-tijd');
+    if (!k.length) { tijdEl.forEach((e) => { e.textContent = ''; }); return; }
+    const map = Object.fromEntries(k.map((q) => [q.ticker, q]));
+    const fx = map.EURUSD ? +map.EURUSD.koers : 0;
+    let laatste = '';
+    raw.posities = (raw.posities || []).map((p) => {
+      const q = map[p.ticker];
+      if (!q || p.ticker === 'CASH') return p;
+      const koers = +q.koers, oud = +p.koers, aantal = +p.aantal, kp = +p.kostprijs_eur;
+      if (!koers || !aantal) return p;
+      if (oud && (koers / oud > 2 || koers / oud < 0.5)) return p;          // onlogische koers: niet gebruiken
+      if (q.munt && p.munt && q.munt.toUpperCase() !== p.munt.toUpperCase()) return p;
+      const datum = String(q.tijd || '').slice(0, 10);
+      if (datum && p.datum && datum < p.datum) return p;                   // ouder dan wat we al hebben
+      const f = p.munt === 'USD' ? fx : 1; if (!f) return p;
+      const w = (aantal * koers) / f;
+      if (String(q.tijd) > laatste) laatste = String(q.tijd);
+      return { ...p, koers: String(koers), waarde_eur: String(w), winst_eur: String(w - kp), winst_pct: String(kp ? ((w - kp) / kp) * 100 : 0), datum: datum || p.datum };
+    });
+    const [d, t] = laatste.split('T');
+    tijdEl.forEach((e) => { e.textContent = laatste ? 'Koersen van ' + (d === new Date().toISOString().slice(0, 10) ? 'vandaag' : d.split('-').reverse().slice(0, 2).join('-')) + ' ' + (t || '') : ''; });
   }
   window.apHerlaad = laad;
   window.apZetSleutel = (tekst) => {
