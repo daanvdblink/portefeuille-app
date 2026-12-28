@@ -136,7 +136,7 @@ dash.calc('tx_alle', {
 });
 
 // ===== Navigatie =====
-const TABS = ['overzicht', 'posities', 'transacties', 'nieuws', 'meer'];
+const TABS = ['overzicht', 'posities', 'transacties', 'nieuws', 'toekomst'];
 function toonTab(tab) {
   if (!TABS.includes(tab)) tab = 'overzicht';
   document.querySelectorAll('.ap-page').forEach((s) => { s.hidden = !(s.id === tab || s.id.startsWith(tab + '-')); });
@@ -459,9 +459,138 @@ dash.draw('nieuws-top', (el) => {
   if (!r.length) { el.append(mk('p', 'ap-note', 'Nog geen nieuws opgehaald.')); return; }
   r.slice(0, 3).forEach((n) => el.appendChild(nieuwsItem(n)));
 });
-dash.draw('nieuws-alle', (el) => {
-  el.replaceChildren(); const r = nieuwsRijen(); if (!r) { el.textContent = '—'; return; }
-  if (!r.length) { el.append(mk('p', 'ap-note', 'Nog geen nieuws opgehaald.')); return; }
-  r.slice(0, 30).forEach((n) => el.appendChild(nieuwsItem(n)));
+// Nieuws met filter per aandeel en zoekveld: de knoppen en het zoekveld horen bij deze tekening
+dash.draw('nieuws-alle', {
+  mount: (el) => {
+    const st = { t: 'ALLE', q: '' };
+    const chips = mk('div', 'ap-nchips');
+    const zoek = mk('input', 'ap-in'); zoek.placeholder = 'Zoek in nieuws of bron'; zoek.style.marginBottom = '12px';
+    const lijst = mk('div');
+    el.replaceChildren(chips, zoek, lijst);
+    const render = () => {
+      const r = nieuwsRijen();
+      if (!r) { lijst.textContent = '—'; return; }
+      const tickers = [...new Set(r.map((n) => n.ticker).filter(Boolean))];
+      chips.replaceChildren(...['ALLE', ...tickers].map((t) => {
+        const b = mk('button', 'ap-nchip', t === 'ALLE' ? 'Alles' : t); b.type = 'button';
+        b.setAttribute('aria-pressed', st.t === t ? 'true' : 'false');
+        b.addEventListener('click', () => { st.t = t; render(); }); return b;
+      }));
+      const q = st.q.toLowerCase();
+      const sel = r.filter((n) => (st.t === 'ALLE' || n.ticker === st.t) && (!q || [n.titel, n.samenvatting, n.bron].join(' ').toLowerCase().includes(q)));
+      lijst.replaceChildren(...(sel.length ? sel.slice(0, 40).map(nieuwsItem) : [mk('p', 'ap-note', r.length ? 'Geen nieuws gevonden.' : 'Nog geen nieuws opgehaald.')]));
+    };
+    zoek.addEventListener('input', () => { st.q = zoek.value; render(); });
+    render();
+    return { render };
+  },
+  update: (el, made) => { if (made && made.render) made.render(); },
+});
+
+// ===== Markten =====
+dash.draw('markten', (el) => {
+  el.replaceChildren(); const d = dash.data('markten'); if (d.status !== 'ok') { el.textContent = '—'; return; }
+  if (!d.data.length) { el.append(mk('p', 'ap-note', 'Nog geen marktstanden opgehaald.')); return; }
+  d.data.forEach((m) => {
+    const row = mk('div', 'ap-mkt'); row.dataset.where = 'naam=' + m.naam;
+    const l = mk('div', 'ap-row-l'); l.append(mk('div', 'ap-row-t', m.naam), mk('div', 'ap-row-s', [m.regio, datumKort(m.datum)].filter(Boolean).join(' · ')));
+    const r = mk('div', 'ap-row-r');
+    const w = num(m.waarde), p = num(m.verandering_pct);
+    const dec = w < 10 ? 4 : 2;
+    r.append(mk('div', 'ap-row-v', w.toLocaleString('nl-NL', { minimumFractionDigits: dec, maximumFractionDigits: dec })));
+    if (m.verandering_pct !== '' && m.verandering_pct !== undefined && m.verandering_pct !== null) r.append(mk('div', 'ap-row-s ' + (p < 0 ? 'neg' : 'pos'), (p > 0 ? '+' : '') + pct.format(p) + '%'));
+    row.append(l, r); el.appendChild(row);
+  });
+});
+
+// ===== Vernieuwen =====
+document.querySelectorAll('.ap-refresh').forEach((b) => b.addEventListener('click', () => {
+  if (window.apHerlaad) window.apHerlaad();
+  else ['posities', 'standen', 'nieuws', 'momenten', 'markten', 'inleg'].forEach((id) => { try { dash.refresh(id); } catch (e) {} });
+  b.disabled = true; setTimeout(() => { b.disabled = false; }, 1500);
+}));
+
+// ===== Toekomst: rekenvoorbeeld met schuifjes =====
+// Startwaarde komt uit je portefeuille; de rest zijn jouw eigen keuzes (geen data).
+const DOEL_TK = 1000000;
+window.apSim = (start, inleg, jaren, rend, infl) => {
+  const rm = Math.pow(1 + rend / 100, 1 / 12) - 1;
+  let v = start, ing = start; const pad = [{ j: 0, v, ing }]; let mil = start >= DOEL_TK ? 0 : null;
+  for (let m = 1; m <= Math.max(jaren, 50) * 12; m++) {
+    v = v * (1 + rm) + inleg; ing += inleg;
+    if (mil === null && v >= DOEL_TK) mil = m / 12;
+    if (m <= jaren * 12 && m % 12 === 0) pad.push({ j: m / 12, v, ing });
+    if (m >= jaren * 12 && mil !== null) break;
+  }
+  const eind = pad[pad.length - 1];
+  return { pad, eind: eind.v, inleg: eind.ing, koop: eind.v / Math.pow(1 + infl / 100, jaren), mil };
+};
+const tkWaarden = () => {
+  const v = (n) => { const i = document.querySelector('[name=' + n + ']'); return i ? +i.value : 0; };
+  const c = document.querySelector('[name=tk-cash]');
+  return { inleg: v('tk-inleg'), jaren: v('tk-jaren'), rend: v('tk-rend'), infl: v('tk-infl'), cash: c ? c.checked : true };
+};
+const tkLabels = () => {
+  const w = tkWaarden(); const zet = (k, t) => document.querySelectorAll('[data-for=' + k + ']').forEach((o) => { o.value = t; });
+  zet('tk-inleg', fmt0(w.inleg)); zet('tk-jaren', w.jaren + ' jaar');
+  zet('tk-rend', String(w.rend).replace('.', ',') + '%'); zet('tk-infl', String(w.infl).replace('.', ',') + '%');
+};
+document.querySelectorAll('.ap-tk input').forEach((i) => i.addEventListener('input', tkLabels));
+tkLabels();
+const tkLuister = (render) => document.querySelectorAll('.ap-tk input').forEach((i) => i.addEventListener('input', render));
+dash.draw('tk-start', {
+  mount: (el) => {
+    const render = () => {
+      const t = tot(); el.replaceChildren(mk('span', 'ap-tile-l', 'Startvermogen'));
+      if (!t) { el.append(mk('b', '', '—')); return; }
+      const w = tkWaarden(); el.append(mk('b', '', fmt0(w.cash ? t.waarde : t.belegd)), mk('span', 'ap-note', w.cash ? 'je huidige portefeuille, met cash' : 'je huidige portefeuille, zonder cash'));
+    };
+    tkLuister(render); render(); return { render };
+  },
+  update: (el, made) => { if (made && made.render) made.render(); },
+});
+dash.draw('tk-uit', {
+  mount: (el) => {
+    const render = () => {
+      const t = tot(); el.replaceChildren();
+      if (!t) { el.textContent = '—'; return; }
+      const w = tkWaarden(); const start = w.cash ? t.waarde : t.belegd;
+      const s = window.apSim(start, w.inleg, w.jaren, w.rend, w.infl);
+      const jaar = new Date().getFullYear() + w.jaren;
+      el.append(mk('div', 'ap-label', 'Indicatieve waarde over ' + w.jaren + ' jaar (' + jaar + ')'), mk('div', 'ap-big', fmt0(s.eind)),
+        mk('div', 'ap-pillnote', s.mil === null ? '€ 1 miljoen haal je met deze keuzes niet binnen 50 jaar' : s.mil === 0 ? '€ 1 miljoen is al gehaald' : '€ 1 miljoen na ongeveer ' + (Math.round(s.mil * 10) / 10).toLocaleString('nl-NL') + ' jaar (' + (new Date().getFullYear() + Math.ceil(s.mil)) + ')'));
+      const drie = mk('div', 'ap-tk-drie');
+      const blok = (l, v, c) => { const d = mk('div'); d.append(mk('span', '', l), mk('b', c || '', v)); return d; };
+      drie.append(blok('Start + inleg', fmt0(s.inleg)), blok('Rendement', sgn(s.eind - s.inleg, fmt0), s.eind - s.inleg < 0 ? 'neg' : 'pos'), blok('Koopkracht van nu', fmt0(s.koop)));
+      const box = mk('div', 'ap-chart ap-tk-chart');
+      el.append(drie, box);
+      const f = mk('div', 'ap-foot'); f.append(mk('span', '', 'Waarde, inleg gestippeld'), mk('span', '', 'Rekenvoorbeeld, geen voorspelling')); el.append(f);
+      const jaren = w.jaren;
+      const W = Math.max(240, box.clientWidth || el.clientWidth - 36), H = 150, m = { t: 10, r: 8, b: 20, l: 8 };
+      const x = d3.scaleLinear().domain([0, jaren]).range([m.l, W - m.r]);
+      const y = d3.scaleLinear().domain([0, d3.max(s.pad, (p) => Math.max(p.v, p.ing)) * 1.05]).range([H - m.b, m.t]);
+      const svg = d3.select(box).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Verwachte groei van je vermogen');
+      const g = svg.append('defs').append('linearGradient').attr('id', 'apGradTk').attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
+      g.append('stop').attr('offset', '0%').attr('stop-color', '#C8F26B').attr('stop-opacity', 0.35);
+      g.append('stop').attr('offset', '100%').attr('stop-color', '#C8F26B').attr('stop-opacity', 0);
+      svg.append('path').datum(s.pad).attr('fill', 'url(#apGradTk)').attr('d', d3.area().x((p) => x(p.j)).y0(H - m.b).y1((p) => y(p.v)).curve(d3.curveMonotoneX));
+      svg.append('path').datum(s.pad).attr('fill', 'none').attr('stroke', 'rgba(242,247,244,.45)').attr('stroke-dasharray', '4 4').attr('stroke-width', 1.4).attr('d', d3.line().x((p) => x(p.j)).y((p) => y(p.ing)));
+      svg.append('path').datum(s.pad).attr('fill', 'none').attr('stroke', '#C8F26B').attr('stroke-width', 2.4).attr('d', d3.line().x((p) => x(p.j)).y((p) => y(p.v)).curve(d3.curveMonotoneX));
+      if (y.domain()[1] > DOEL_TK) svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(DOEL_TK)).attr('y2', y(DOEL_TK)).attr('stroke', 'rgba(200,242,107,.5)').attr('stroke-dasharray', '2 3');
+      const ticks = [...new Set([0, Math.round(jaren / 2), jaren])];
+      svg.append('g').selectAll('text').data(ticks).join('text').attr('x', (d) => x(d)).attr('y', H - 4).attr('text-anchor', (d, i) => (i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle')).attr('fill', 'rgba(242,247,244,.55)').attr('font-size', 11).text((d) => (d === 0 ? 'nu' : d + ' jr'));
+      const tip = mk('div', 'ap-tip'); tip.hidden = true; box.appendChild(tip);
+      svg.append('rect').attr('width', W).attr('height', H).attr('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [mx] = d3.pointer(ev); const j = Math.max(0, Math.min(jaren, Math.round(x.invert(mx))));
+          const p = s.pad.find((q) => q.j === j) || s.pad[s.pad.length - 1];
+          tip.hidden = false; tip.style.left = Math.min(Math.max(x(p.j), 80), W - 80) + 'px'; tip.style.top = y(p.v) + 'px';
+          tip.textContent = (p.j === 0 ? 'Nu' : 'Jaar ' + p.j) + ' · ' + fmt0(p.v) + ' · inleg ' + fmt0(p.ing);
+        })
+        .on('pointerleave', () => { tip.hidden = true; });
+    };
+    tkLuister(render); render(); return { render };
+  },
+  update: (el, made) => { if (made && made.render) made.render(); },
 });
 dash.draw('nieuws-datum', (el) => { const r = nieuwsRijen(); el.textContent = r && r.length ? 'bijgewerkt ' + datumKort(r[0].datum) : '—'; });

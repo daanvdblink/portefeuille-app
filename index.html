@@ -86,6 +86,23 @@
   .ap-av { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 17px; flex-shrink: 0; }
   .ap-rowmain { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .ap-tile-l svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; vertical-align: -2px; margin-right: 5px; }
+  .ap-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .ap-tk { display: flex; flex-direction: column; gap: 16px; }
+  .ap-tk-start { background: var(--ap-card2); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+  .ap-tk-start b { font-size: 26px; color: var(--ap-lime); font-variant-numeric: tabular-nums; }
+  .ap-tk-check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ap-fg); }
+  .ap-tk-check input { width: 18px; height: 18px; accent-color: var(--ap-lime); }
+  .ap-tk-row { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; font-size: 14px; color: var(--ap-fg); }
+  .ap-tk-row output { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ap-tk-row input { grid-column: 1 / -1; width: 100%; accent-color: var(--ap-lime); height: 28px; }
+  .ap-tk-drie { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 6px; }
+  .ap-tk-drie span { display: block; color: rgba(242,247,244,.7); font-size: 12px; line-height: 1.3; }
+  .ap-tk-drie b { display: block; margin-top: 4px; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .ap-mkt { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--ap-line); }
+  .ap-mkt:first-child { border-top: 0; padding-top: 2px; }
+  .ap-nchips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .ap-nchip { background: var(--ap-card2); border: 1px solid rgba(242,247,244,.1); color: var(--ap-muted); font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 10px; cursor: pointer; }
+  .ap-nchip[aria-pressed="true"] { background: var(--ap-lime); color: #10200F; border-color: transparent; }
   .ap-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .ap-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .ap-field.wide { grid-column: 1 / -1; }
@@ -152,7 +169,7 @@
       <p class="ap-kicker">Jouw financiële overzicht</p>
       <h1>Portefeuille</h1>
       <p class="ap-sub">Volg je beleggingen en houd koers naar € 1 miljoen.</p>
-      <div style="margin-top:16px"><button class="ap-btn ap-open-tx" type="button">＋ Transactie toevoegen</button></div>
+      <div class="ap-actions"><button class="ap-btn ap-open-tx" type="button">＋ Transactie toevoegen</button><button class="ap-btn ap-btn-ghost ap-refresh" type="button">↻ Vernieuwen</button></div>
     </section>
 
     <section id="overzicht-hero" class="ap-page ap-hero" data-embeddable>
@@ -269,8 +286,13 @@
     <!-- ============ AGENDA ============ -->
     <section id="nieuws" class="ap-page" hidden>
       <p class="ap-kicker">Nieuws</p>
-      <h1>Nieuws en agenda</h1>
-      <p class="ap-sub">Het belangrijkste nieuws over jouw aandelen, en de momenten die eraan komen.</p>
+      <h1>Nieuws en markten</h1>
+      <p class="ap-sub">De markten, het belangrijkste nieuws over jouw aandelen en de momenten die eraan komen.</p>
+      <div style="margin-top:14px"><button class="ap-btn ap-btn-ghost ap-refresh" type="button">↻ Vernieuwen</button></div>
+    </section>
+    <section id="nieuws-markten" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Markten</h2><span class="ap-note">slotstanden</span></div>
+      <div data-draw="markten" data-source="markten"></div>
     </section>
     <section id="nieuws-lijst" class="ap-page ap-card" hidden>
       <div class="ap-cardhead"><h2>Over jouw aandelen</h2><span class="ap-note" data-draw="nieuws-datum" data-source="nieuws">—</span></div>
@@ -282,23 +304,35 @@
     </section>
 
     <!-- ============ MEER ============ -->
-    <section id="meer" class="ap-page" hidden>
-      <p class="ap-kicker">Meer</p>
-      <h1>Doelen en logboek</h1>
-      <p class="ap-sub">Je mijlpalen op weg naar € 1 miljoen, je spaargeld en wat je hebt geleerd.</p>
+    <section id="toekomst" class="ap-page" hidden>
+      <p class="ap-kicker">Toekomst</p>
+      <h1>Waar groeit het naartoe?</h1>
+      <p class="ap-sub">Reken uit wat je vermogen kan worden, en zie je mijlpalen op weg naar € 1 miljoen.</p>
     </section>
-    <section id="meer-mijlpalen" class="ap-page ap-card" hidden data-embeddable>
+    <section id="toekomst-planner" class="ap-page ap-card" hidden>
+      <div class="ap-cardhead"><h2>Jouw uitgangspunten</h2></div>
+      <div class="ap-tk">
+        <div class="ap-tk-start" data-draw="tk-start" data-source="live_totaal">—</div>
+        <label class="ap-tk-check"><input type="checkbox" name="tk-cash" checked> Cash meetellen</label>
+        <label class="ap-tk-row"><span>Maandelijkse inleg</span><output class="ap-tk-v" data-for="tk-inleg">€ 750</output><input type="range" name="tk-inleg" min="0" max="5000" step="50" value="750"></label>
+        <label class="ap-tk-row"><span>Looptijd</span><output class="ap-tk-v" data-for="tk-jaren">10 jaar</output><input type="range" name="tk-jaren" min="1" max="40" step="1" value="10"></label>
+        <label class="ap-tk-row"><span>Verwacht rendement per jaar</span><output class="ap-tk-v" data-for="tk-rend">7%</output><input type="range" name="tk-rend" min="-5" max="15" step="0.5" value="7"></label>
+        <label class="ap-tk-row"><span>Inflatie per jaar</span><output class="ap-tk-v" data-for="tk-infl">2%</output><input type="range" name="tk-infl" min="0" max="6" step="0.5" value="2"></label>
+        <div class="ap-hero ap-tk-out" data-draw="tk-uit" data-source="live_totaal">—</div>
+      </div>
+    </section>
+    <section id="toekomst-mijlpalen" class="ap-page ap-card" hidden data-embeddable>
       <div class="ap-cardhead"><h2>Mijlpalen</h2></div>
       <div data-draw="mp-lijst" data-source="mijlpalen"></div>
     </section>
-    <section id="meer-spaargeld" class="ap-page ap-card" hidden>
+    <section id="toekomst-spaargeld" class="ap-page ap-card" hidden>
       <div class="ap-row"><div class="ap-row-l"><div class="ap-row-t">Spaargeld</div><div class="ap-row-s">privé, voor koopkansen en het koophuis</div></div><div class="ap-row-r"><div class="ap-row-v" data-draw="spaar" data-source="kansenpot" data-field="bedrag">—</div></div></div>
     </section>
-    <section id="meer-lessen" class="ap-page ap-card" hidden>
+    <section id="toekomst-lessen" class="ap-page ap-card" hidden>
       <div class="ap-cardhead"><h2>Logboek: wat ik leerde</h2></div>
       <div data-draw="les-lijst" data-source="lessen"></div>
     </section>
-    <section id="meer-info" class="ap-page ap-card" hidden>
+    <section id="toekomst-info" class="ap-page ap-card" hidden>
       <p class="ap-note">Koersen en nieuws worden elke werkdag rond 23:00 bijgewerkt. Handmatige transacties staan alleen op dit toestel; geef ze door aan Claude om ze in je vaste overzicht te verwerken. Geen financieel advies.</p>
     </section>
 
@@ -310,7 +344,7 @@
       <button type="button" class="ap-tab" data-tab="posities"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Posities</button>
       <button type="button" class="ap-tab" data-tab="transacties"><svg viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Transacties</button>
       <button type="button" class="ap-tab" data-tab="nieuws"><svg viewBox="0 0 24 24"><path d="M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v10a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h3"/></svg>Nieuws</button>
-      <button type="button" class="ap-tab" data-tab="meer"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 4-6 7-6s6 2 7 6"/></svg>Meer</button>
+      <button type="button" class="ap-tab" data-tab="toekomst"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Toekomst</button>
     </div>
   </nav>
 </div>
