@@ -822,23 +822,62 @@ dash.draw('sig-inleg', (el) => {
   el.appendChild(box);
 });
 
-// ===== Box 3-peildatum =====
-dash.draw('box3', (el) => {
-  el.replaceChildren(); const d = dash.data('peildatum'); const t = tot(); const lv = dash.data('live');
-  if (d.status !== 'ok' || !t) { el.textContent = '—'; return; }
-  const nu = new Date(); const volgend = new Date(nu.getFullYear() + 1, 0, 1); const dagen = Math.ceil((volgend - nu) / 86400000);
-  const rijen = [...d.data].sort((x, y) => String(y.jaar).localeCompare(String(x.jaar)));
-  rijen.forEach((r, i) => {
-    const row = mk('div', 'ap-row'); const l = mk('div', 'ap-row-l');
-    const vorige = rijen[i + 1];
-    l.append(mk('div', 'ap-row-t', '1 januari ' + r.jaar), mk('div', 'ap-row-s', vorige ? 'verschil met ' + vorige.jaar + ': ' + sgn(num(r.waarde_eur) - num(vorige.waarde_eur), fmt0) : 'aandelen ' + fmt0(num(r.aandelen_eur)) + ' · ETF ' + fmt0(num(r.etf_eur)) + ' · crypto ' + fmt0(num(r.crypto_eur))));
-    row.append(l, mk('div', 'ap-row-v', fmt0(num(r.waarde_eur)))); el.appendChild(row);
-  });
-  const per = (c) => (lv.status === 'ok' ? lv.data.filter((x) => x.categorie === c).reduce((s, x) => s + x.waarde, 0) : 0);
-  const kop = mk('div', 'ap-row'); const l = mk('div', 'ap-row-l');
-  l.append(mk('div', 'ap-row-t', 'Peildatum 1 januari ' + volgend.getFullYear()), mk('div', 'ap-row-s', 'nog ' + dagen + (dagen === 1 ? ' dag' : ' dagen') + ' · stand nu: aandelen ' + fmt0(per('Aandelen')) + ', ETF ' + fmt0(per('S&P 500 ETF')) + ', crypto ' + fmt0(per('Crypto')) + ', cash ' + fmt0(per('Cash'))));
-  kop.append(l, mk('div', 'ap-row-v', fmt0(t.waarde))); el.appendChild(kop);
-  el.append(mk('p', 'ap-note', 'De slotkoersen van 31 december bepalen je waarde op de peildatum. Die wordt op 1 januari automatisch vastgelegd. Geen belastingadvies.'));
+// ===== Box 3: wat je gaat betalen (rekenvoorbeeld) =====
+// Regels (bron: Belastingdienst/Rijksoverheid, stand december 2026). Vaste referenties, geen data.
+const B3 = { hvv2027: 60098, beleg2027: 0.0637, spaar2027: 0.0127, tarief: 0.36, hvr2028: 1800, spaarrente: 0.015, inlegJaar: 9000 };
+const ZT = { vermogen2027: 119122, inkomen2027: 43017, maxTot2027: 30500 };
+window.apBox3 = (beleg, spaar, r) => {
+  // 2027: forfaitair stelsel over de stand op 1 januari 2027
+  const grond = beleg + spaar, fr = beleg * B3.beleg2027 + spaar * B3.spaar2027;
+  const perc = grond ? fr / grond : 0, belastbaar = Math.max(0, grond - B3.hvv2027) * perc;
+  const jaren = [{ jaar: 2027, stelsel: 'forfaitair (stand 1 jan 2027)', grondslag: grond, belasting: belastbaar * B3.tarief }];
+  // 2028 en 2029: werkelijk rendement (incl. niet-verkochte koerswinst), € 1.800 vrijgesteld
+  let b = beleg * (1 + r) + B3.inlegJaar * (1 + r / 2); // stand begin 2028 na een jaar groei en inleg
+  for (const jaar of [2028, 2029]) {
+    const rend = b * r + B3.inlegJaar * (r / 2) + spaar * B3.spaarrente;
+    jaren.push({ jaar, stelsel: 'werkelijk rendement', grondslag: b + spaar, rendement: rend, belasting: Math.max(0, rend - B3.hvr2028) * B3.tarief });
+    b = b * (1 + r) + B3.inlegJaar * (1 + r / 2);
+  }
+  return jaren;
+};
+dash.draw('box3', {
+  mount: (el) => {
+    const st = { r: 0.07 };
+    const render = () => {
+      el.replaceChildren(); const t = tot(); const kp = dash.data('kansenpot'); const pd = dash.data('peildatum');
+      if (!t) { el.textContent = '—'; return; }
+      const spaar = kp.status === 'ok' && kp.data.length ? num(kp.data[kp.data.length - 1].bedrag) : 0;
+      const beleg = t.waarde; // alles bij DEGIRO (incl. de kleine cashpositie)
+      const nu = new Date(); const volgend = new Date(nu.getFullYear() + 1, 0, 1); const dagen = Math.ceil((volgend - nu) / 86400000);
+      const kop = mk('div', 'ap-row'); const l = mk('div', 'ap-row-l');
+      l.append(mk('div', 'ap-row-t', 'Vermogen voor box 3'), mk('div', 'ap-row-s', 'DEGIRO ' + fmt0(beleg) + ' + spaargeld ' + fmt0(spaar) + ' · peildatum over ' + dagen + (dagen === 1 ? ' dag' : ' dagen')));
+      kop.append(l, mk('div', 'ap-row-v', fmt0(beleg + spaar))); el.appendChild(kop);
+      // scenario-knoppen
+      const chips = mk('div', 'ap-nchips'); chips.style.margin = '12px 0 4px';
+      [[0, '0% rendement'], [0.07, '7% (midden)'], [0.1, '10% (wind mee)']].forEach(([r, n]) => {
+        const b = mk('button', 'ap-nchip', n); b.type = 'button'; b.setAttribute('aria-pressed', st.r === r ? 'true' : 'false');
+        b.addEventListener('click', () => { st.r = r; render(); }); chips.append(b);
+      });
+      el.append(mk('div', 'ap-note', 'Rendement per jaar voor 2028 en later:'), chips);
+      window.apBox3(beleg, spaar, st.r).forEach((j) => {
+        const row = mk('div', 'ap-row'); const ll = mk('div', 'ap-row-l');
+        ll.append(mk('div', 'ap-row-t', 'Over ' + j.jaar), mk('div', 'ap-row-s', j.stelsel + (j.rendement !== undefined ? ' · rendement ' + fmt0(j.rendement) : ' · vrijstelling ' + fmt0(B3.hvv2027))));
+        row.append(ll, mk('div', 'ap-row-v', '± ' + fmt0(j.belasting))); el.appendChild(row);
+      });
+      // vastgelegde peildata
+      if (pd.status === 'ok') [...pd.data].sort((x, y) => String(y.jaar).localeCompare(String(x.jaar))).forEach((r) => {
+        const row = mk('div', 'ap-row'); const ll = mk('div', 'ap-row-l'); ll.append(mk('div', 'ap-row-t', 'Vastgelegd 1 januari ' + r.jaar), mk('div', 'ap-row-s', 'aandelen ' + fmt0(num(r.aandelen_eur)) + ' · ETF ' + fmt0(num(r.etf_eur)) + ' · crypto ' + fmt0(num(r.crypto_eur))));
+        row.append(ll, mk('div', 'ap-row-v', fmt0(num(r.waarde_eur)))); el.appendChild(row);
+      });
+      // toeslagen
+      const vm = beleg + spaar, ruimte = ZT.vermogen2027 - vm;
+      const tz = mk('div', 'ap-regel');
+      tz.append(mk('b', '', 'Zorgtoeslag 2027: '), (ruimte > 0 ? 'je vermogen zit ' + fmt0(ruimte) + ' onder de grens van ' + fmt0(ZT.vermogen2027) + ' (stand 1 jan). ' : 'je vermogen zit boven de grens van ' + fmt0(ZT.vermogen2027) + ': dan geen zorgtoeslag. ') + 'Inkomensgrens ' + fmt0(ZT.inkomen2027) + ' (maximaal bedrag tot ' + fmt0(ZT.maxTot2027) + '). Het kabinet wil de vermogensgrens vanaf 2028 verlagen naar het niveau van het heffingsvrije vermogen (± € 60.000).');
+      el.append(tz, mk('p', 'ap-note', 'Rekenvoorbeeld voor jou alleen (geen fiscale partner), op basis van de regels van december 2026. Bij 2028 en later: rendement inclusief niet-verkochte koerswinst, € 750 per maand inleg, 1,5% spaarrente. Een verliesjaar levert € 0 op en is verrekenbaar met latere jaren. Geen belasting- of financieel advies.'));
+    };
+    render(); return { render };
+  },
+  update: (el, made) => { if (made && made.render) made.render(); },
 });
 
 // ===== Positie-detail =====

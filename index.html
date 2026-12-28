@@ -70,7 +70,7 @@
   .ap-row-t { font-weight: 650; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ap-row-s { color: var(--ap-muted); font-size: 12.5px; margin-top: 3px; }
   .ap-row-r { text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; }
-  .ap-row-v { font-weight: 650; font-size: 15px; }
+  .ap-row-v { font-weight: 650; font-size: 15px; white-space: nowrap; }
   .pos { color: var(--ap-lime); } .neg { color: var(--ap-red); }
   .ap-bar { height: 10px; border-radius: 6px; background: rgba(242,247,244,.08); overflow: hidden; display: flex; }
   .ap-bar > span { display: block; height: 100%; }
@@ -434,8 +434,8 @@
       <div data-draw="mp-lijst" data-source="mijlpalen"></div>
     </section>
     <section id="doelen-box3" class="ap-page ap-card" hidden>
-      <div class="ap-cardhead"><h2>Box 3-peildatum</h2><span class="ap-note">waarde op 1 januari</span></div>
-      <div data-draw="box3" data-source="peildatum live_totaal live"></div>
+      <div class="ap-cardhead"><h2>Box 3: wat je gaat betalen</h2><span class="ap-note">rekenvoorbeeld</span></div>
+      <div data-draw="box3" data-source="peildatum live_totaal kansenpot"></div>
     </section>
     <section id="doelen-spaargeld" class="ap-page ap-card" hidden>
       <div class="ap-row"><div class="ap-row-l"><div class="ap-row-t">Spaargeld</div><div class="ap-row-s">privé, voor koopkansen en het koophuis</div></div><div class="ap-row-r"><div class="ap-row-v" data-draw="spaar" data-source="kansenpot" data-field="bedrag">—</div></div></div>
@@ -477,9 +477,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-<script src="runtime.js?v=1798453089"></script>
-<script src="calc.js?v=1798453089"></script>
-<script src="app.js?v=1798453089"></script>
-<script src="extra.js?v=1798453089"></script>
+<script src="runtime.js?v=1798453438"></script>
+<script src="calc.js?v=1798453438"></script>
+<script src="app.js?v=1798453438"></script>
+<script src="extra.js?v=1798453438"></script>
 </body>
 </html>
